@@ -1,0 +1,448 @@
+.page {
+  display: grid;
+  gap: 20px;
+  padding: clamp(24px, 4vw, 42px) 0 52px;
+}
+
+.pageHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.backLink {
+  display: inline-flex;
+  margin-bottom: 12px;
+  color: #63806d;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: #35674d;
+  text-decoration: underline;
+}
+
+.backLink:focus-visible,
+.patientSelect:focus-visible,
+.searchInput:focus-visible,
+.consultationForm input:focus-visible,
+.consultationForm select:focus-visible,
+.consultationForm textarea:focus-visible,
+.submitButton:focus-visible {
+  outline: 2px solid #63806d;
+  outline-offset: 2px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: #63806d;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.pageHeader h1 {
+  margin: 0;
+  color: #203d31;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.1rem, 5vw, 3.2rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.lead {
+  margin: 9px 0 0;
+  color: #6c7d72;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.patientPanel,
+.historyPanel,
+.formPanel {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid #e6ece6;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgb(34 62 47 / 4%);
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  color: #2b4335;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.28rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.patientCount {
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: #eef4ed;
+  color: #64816b;
+  font-size: 0.69rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.patientControls {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+
+.field label {
+  color: #526357;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.searchInput,
+.patientSelect,
+.consultationForm input,
+.consultationForm select,
+.consultationForm textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 11px;
+  border: 1px solid #dfe7df;
+  border-radius: 10px;
+  background: #fff;
+  color: #33493a;
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.consultationForm textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.searchInput::placeholder,
+.consultationForm textarea::placeholder {
+  color: #a0aaa2;
+}
+
+.fieldHint {
+  color: #839087;
+  font-size: 0.65rem;
+  line-height: 1.45;
+}
+
+.patientContext {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.8fr) minmax(0, 1.2fr);
+  gap: 17px;
+  margin-top: 17px;
+  padding: 16px;
+  border: 1px solid #e6eee4;
+  border-radius: 14px;
+  background: #f8faf7;
+}
+
+.patientIdentity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.patientAvatar {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: #e7f0e5;
+  color: #557658;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.patientIdentity h3 {
+  margin: 0;
+  color: #344a39;
+  font-size: 0.85rem;
+}
+
+.patientIdentity p {
+  margin: 4px 0 0;
+  color: #7c897f;
+  font-size: 0.68rem;
+}
+
+.profileDetails {
+  display: grid;
+  gap: 5px;
+}
+
+.profileDetails p {
+  margin: 0;
+  color: #68796d;
+  font-size: 0.69rem;
+  line-height: 1.45;
+}
+
+.selectionHint,
+.emptyState {
+  margin: 14px 0 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: #f7f9f6;
+  color: #7b887e;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.contentGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.historyPanel,
+.formPanel {
+  padding: 21px;
+}
+
+.historyList {
+  display: grid;
+  gap: 10px;
+}
+
+.historyItem {
+  overflow: hidden;
+  border: 1px solid #e5ebe4;
+  border-left: 4px solid #799a78;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.historyItem.reserved {
+  border-left-color: #c59a53;
+  background: #fffdf8;
+}
+
+.historyItem.cancelled {
+  border-left-color: #c47a6d;
+}
+
+.historyItem > summary {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.historyItem > summary::-webkit-details-marker {
+  display: none;
+}
+
+.historyItem > summary::after {
+  margin-left: auto;
+  color: #839087;
+  content: '+';
+  font-size: 1.15rem;
+}
+
+.historyItem[open] > summary::after {
+  content: '−';
+}
+
+.historyDate {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+}
+
+.historyDate time {
+  color: #7c897f;
+  font-size: 0.65rem;
+  text-transform: capitalize;
+}
+
+.historyDate strong {
+  overflow: hidden;
+  color: #344a39;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: #eaf2e9;
+  color: #557658;
+  font-size: 0.61rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.statusBadge.reserved {
+  background: #f7efd9;
+  color: #90763c;
+}
+
+.statusBadge.cancelled {
+  background: #fae9e5;
+  color: #a35445;
+}
+
+.historyDetail {
+  display: grid;
+  gap: 9px;
+  padding: 0 14px 15px;
+}
+
+.historyDetail p {
+  margin: 0;
+  color: #68796d;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.historyDetail p strong {
+  color: #425748;
+}
+
+.historyDetail .appointmentInfo {
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: #fbf5e8;
+  color: #866d3e;
+  font-weight: 650;
+}
+
+.recordId {
+  color: #9aa49c;
+  font-size: 0.62rem;
+}
+
+.consultationForm {
+  display: grid;
+  gap: 13px;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.formFooter {
+  display: grid;
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid #edf1ec;
+}
+
+.errorMessage,
+.successMessage {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.73rem;
+  line-height: 1.5;
+}
+
+.errorMessage {
+  background: #fff0ec;
+  color: #9c3d2e;
+}
+
+.successMessage {
+  background: #eaf4eb;
+  color: #426d4b;
+}
+
+.submitButton {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 11px;
+  background: #35674d;
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.submitButton:hover:not(:disabled) {
+  background: #28583f;
+}
+
+.submitButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+@media (max-width: 900px) {
+  .contentGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .page {
+    gap: 15px;
+    padding: 22px 0 32px;
+  }
+
+  .patientPanel,
+  .historyPanel,
+  .formPanel {
+    padding: 17px 15px;
+    border-radius: 16px;
+  }
+
+  .patientControls,
+  .patientContext {
+    grid-template-columns: 1fr;
+  }
+
+  .fieldGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .historyItem > summary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .historyItem > summary::after {
+    padding-top: 4px;
+  }
+
+  .statusBadge {
+    margin-left: 53px;
+  }
+}

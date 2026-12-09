@@ -1,0 +1,514 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { usePatients } from '../patients/usePatients';
+import { ConsultationContext } from './ConsultationContext';
+import type {
+  Appointment,
+  AppointmentOperationResult,
+  Consultation,
+  CompleteAppointmentInput,
+  CreateAppointmentInput,
+  CreateConsultationInput,
+  CreateConsultationResult,
+  RescheduleAppointmentInput,
+} from '../../types/consultation';
+
+interface ConsultationState {
+  consultations: Consultation[];
+  appointments: Appointment[];
+}
+
+function localDateAt(offsetDays: number, hour: number, minute: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  date.setHours(hour, minute, 0, 0);
+  return date.toISOString();
+}
+
+function createInitialState(): ConsultationState {
+  const completedStartsAt = localDateAt(-2, 10, 0);
+  const reservedStartsAt = localDateAt(1, 9, 30);
+
+  const consultations: Consultation[] = [
+    {
+      id: 'consultation-example-completed',
+      patientId: 'example-adult',
+      appointmentId: 'appointment-example-completed',
+      startsAt: completedStartsAt,
+      reason: 'Control de seguimiento nutricional',
+      clinicalSummary: 'Revisión general de hábitos y composición corporal.',
+      evolution: 'Refiere mayor regularidad en las comidas principales.',
+      indications: 'Mantener el registro de comidas hasta el próximo control.',
+      observations: 'Ejemplo de historial para el perfil adulto.',
+      status: 'completed',
+    },
+    {
+      id: 'consultation-example-reserved',
+      patientId: 'example-pediatric',
+      appointmentId: 'appointment-example-reserved',
+      startsAt: reservedStartsAt,
+      reason: 'Control pediátrico',
+      clinicalSummary: '',
+      evolution: '',
+      indications: '',
+      observations: '',
+      status: 'reserved',
+    },
+  ];
+
+  const appointments: Appointment[] = [
+    {
+      id: 'appointment-example-completed',
+      patientId: 'example-adult',
+      consultationId: 'consultation-example-completed',
+      startsAt: completedStartsAt,
+      durationMinutes: 60,
+      status: 'attended',
+      calendarEventId: null,
+      calendarSyncStatus: 'not_synced',
+      reminderChannel: null,
+      reminderStatus: 'not_scheduled',
+    },
+    {
+      id: 'appointment-example-reserved',
+      patientId: 'example-pediatric',
+      consultationId: 'consultation-example-reserved',
+      startsAt: reservedStartsAt,
+      durationMinutes: 45,
+      status: 'reserved',
+      calendarEventId: null,
+      calendarSyncStatus: 'not_synced',
+      reminderChannel: 'whatsapp',
+      reminderStatus: 'not_scheduled',
+    },
+  ];
+
+  return { consultations, appointments };
+}
+
+function isValidDuration(durationMinutes: number): boolean {
+  return Number.isInteger(durationMinutes)
+    && durationMinutes >= 15
+    && durationMinutes <= 480
+    && durationMinutes % 15 === 0;
+}
+
+function hasAppointmentOverlap(
+  appointments: Appointment[],
+  startsAt: number,
+  durationMinutes: number,
+  ignoredAppointmentId?: string,
+): boolean {
+  const endsAt = startsAt + durationMinutes * 60_000;
+  return appointments.some((appointment) => {
+    if (
+      appointment.id === ignoredAppointmentId
+      || appointment.status === 'cancelled'
+    ) {
+      return false;
+    }
+
+    const appointmentStartsAt = new Date(appointment.startsAt).getTime();
+    const appointmentEndsAt = appointmentStartsAt + appointment.durationMinutes * 60_000;
+    return startsAt < appointmentEndsAt && endsAt > appointmentStartsAt;
+  });
+}
+
+function createAppointmentRecord(
+  id: string,
+  consultationId: string,
+  patientId: string,
+  startsAt: string,
+  durationMinutes: number,
+): Appointment {
+  return {
+    id,
+    consultationId,
+    patientId,
+    startsAt,
+    durationMinutes,
+    status: 'reserved',
+    calendarEventId: null,
+    calendarSyncStatus: 'not_synced',
+    reminderChannel: 'whatsapp',
+    reminderStatus: 'not_scheduled',
+  };
+}
+
+function operationError(
+  code: 'invalid' | 'overlap' | 'not_found' | 'not_reserved',
+  message: string,
+): AppointmentOperationResult {
+  return { ok: false, code, message };
+}
+
+interface ConsultationProviderProps {
+  children: ReactNode;
+}
+
+export function ConsultationProvider({ children }: ConsultationProviderProps) {
+  const { patients } = usePatients();
+  const [state, setState] = useState(createInitialState);
+  const currentState = useRef(state);
+  const nextId = useRef(1);
+
+  const createConsultation = useCallback(
+    (input: CreateConsultationInput): CreateConsultationResult => {
+      if (!patients.some((patient) => patient.id === input.patientId)) {
+        return {
+          ok: false,
+          code: 'invalid',
+          message: 'Selecciona un paciente existente para registrar la consulta.',
+        };
+      }
+
+      const startDate = new Date(input.startsAt);
+      const startsAt = startDate.getTime();
+      if (!Number.isFinite(startsAt) || !isValidDuration(input.durationMinutes)) {
+        return {
+          ok: false,
+          code: 'invalid',
+          message: 'Revisa la fecha, la hora y la duración de la consulta.',
+        };
+      }
+
+      const isFuture = startsAt > Date.now();
+      if (!isFuture && input.status === 'reserved') {
+        return {
+          ok: false,
+          code: 'invalid',
+          message: 'Un turno reservado debe tener una fecha y hora futuras.',
+        };
+      }
+
+      if (
+        isFuture
+        && hasAppointmentOverlap(
+          currentState.current.appointments,
+          startsAt,
+          input.durationMinutes,
+        )
+      ) {
+        return {
+          ok: false,
+          code: 'overlap',
+          message: 'Ese horario se solapa con otro turno reservado. Elige otro horario.',
+        };
+      }
+
+      const sequence = nextId.current;
+      nextId.current += 1;
+      const consultationId = `consultation-${sequence}`;
+      const appointmentId = isFuture ? `appointment-${sequence}` : null;
+      const normalizedStartsAt = startDate.toISOString();
+      const consultation: Consultation = {
+        id: consultationId,
+        patientId: input.patientId,
+        appointmentId,
+        startsAt: normalizedStartsAt,
+        reason: input.reason,
+        clinicalSummary: input.clinicalSummary,
+        evolution: input.evolution,
+        indications: input.indications,
+        observations: input.observations,
+        status: isFuture ? 'reserved' : input.status,
+      };
+      const appointment: Appointment | null = appointmentId
+        ? createAppointmentRecord(
+            appointmentId,
+            consultationId,
+            input.patientId,
+            normalizedStartsAt,
+            input.durationMinutes,
+          )
+        : null;
+      const nextState: ConsultationState = {
+        consultations: [consultation, ...currentState.current.consultations],
+        appointments: appointment
+          ? [appointment, ...currentState.current.appointments]
+          : currentState.current.appointments,
+      };
+
+      currentState.current = nextState;
+      setState(nextState);
+      return { ok: true, consultation, appointment };
+    },
+    [patients],
+  );
+
+  const createAppointment = useCallback(
+    (input: CreateAppointmentInput): AppointmentOperationResult => {
+      const startDate = new Date(input.startsAt);
+      const startsAt = startDate.getTime();
+      if (
+        !patients.some((patient) => patient.id === input.patientId)
+        || !Number.isFinite(startsAt)
+        || startsAt <= Date.now()
+        || !isValidDuration(input.durationMinutes)
+        || !input.reason.trim()
+      ) {
+        return operationError(
+          'invalid',
+          'Selecciona un paciente e ingresa un horario futuro, una duración y un motivo válidos.',
+        );
+      }
+
+      if (
+        hasAppointmentOverlap(
+          currentState.current.appointments,
+          startsAt,
+          input.durationMinutes,
+        )
+      ) {
+        return operationError(
+          'overlap',
+          'Ese horario se solapa con otro turno reservado. Elige otro horario.',
+        );
+      }
+
+      const sequence = nextId.current;
+      nextId.current += 1;
+      const consultationId = `consultation-${sequence}`;
+      const appointmentId = `appointment-${sequence}`;
+      const normalizedStartsAt = startDate.toISOString();
+      const consultation: Consultation = {
+        id: consultationId,
+        patientId: input.patientId,
+        appointmentId,
+        startsAt: normalizedStartsAt,
+        reason: input.reason.trim(),
+        clinicalSummary: '',
+        evolution: '',
+        indications: '',
+        observations: '',
+        status: 'reserved',
+      };
+      const appointment = createAppointmentRecord(
+        appointmentId,
+        consultationId,
+        input.patientId,
+        normalizedStartsAt,
+        input.durationMinutes,
+      );
+      const nextState: ConsultationState = {
+        consultations: [consultation, ...currentState.current.consultations],
+        appointments: [appointment, ...currentState.current.appointments],
+      };
+
+      currentState.current = nextState;
+      setState(nextState);
+      return { ok: true, appointment, consultation };
+    },
+    [patients],
+  );
+
+  const rescheduleAppointment = useCallback(
+    (input: RescheduleAppointmentInput): AppointmentOperationResult => {
+      const { appointments, consultations } = currentState.current;
+      const appointment = appointments.find((item) => item.id === input.appointmentId);
+      if (!appointment) {
+        return operationError('not_found', 'No se encontró el turno solicitado.');
+      }
+      if (appointment.status !== 'reserved') {
+        return operationError('not_reserved', 'Solo se pueden reprogramar turnos reservados.');
+      }
+
+      const startDate = new Date(input.startsAt);
+      const startsAt = startDate.getTime();
+      if (
+        !Number.isFinite(startsAt)
+        || startsAt <= Date.now()
+        || !isValidDuration(input.durationMinutes)
+      ) {
+        return operationError(
+          'invalid',
+          'El nuevo horario debe ser futuro y la duración debe estar entre 15 minutos y 8 horas.',
+        );
+      }
+      if (
+        hasAppointmentOverlap(
+          appointments,
+          startsAt,
+          input.durationMinutes,
+          appointment.id,
+        )
+      ) {
+        return operationError(
+          'overlap',
+          'Ese horario se solapa con otro turno reservado. Elige otro horario.',
+        );
+      }
+
+      const consultation = consultations.find(
+        (item) => item.id === appointment.consultationId
+          && item.appointmentId === appointment.id,
+      );
+      if (!consultation) {
+        return operationError('invalid', 'El turno no tiene una consulta vinculada válida.');
+      }
+
+      const normalizedStartsAt = startDate.toISOString();
+      const updatedAppointment: Appointment = {
+        ...appointment,
+        startsAt: normalizedStartsAt,
+        durationMinutes: input.durationMinutes,
+        calendarSyncStatus: 'sync_pending',
+        reminderStatus: appointment.reminderStatus === 'scheduled'
+          ? 'not_scheduled'
+          : appointment.reminderStatus,
+      };
+      const updatedConsultation: Consultation = {
+        ...consultation,
+        startsAt: normalizedStartsAt,
+      };
+      const nextState: ConsultationState = {
+        appointments: appointments.map((item) =>
+          item.id === appointment.id ? updatedAppointment : item,
+        ),
+        consultations: consultations.map((item) =>
+          item.id === consultation.id ? updatedConsultation : item,
+        ),
+      };
+
+      currentState.current = nextState;
+      setState(nextState);
+      return {
+        ok: true,
+        appointment: updatedAppointment,
+        consultation: updatedConsultation,
+      };
+    },
+    [],
+  );
+
+  const cancelAppointment = useCallback(
+    (appointmentId: string): AppointmentOperationResult => {
+      const { appointments, consultations } = currentState.current;
+      const appointment = appointments.find((item) => item.id === appointmentId);
+      if (!appointment) {
+        return operationError('not_found', 'No se encontró el turno solicitado.');
+      }
+      if (appointment.status === 'attended') {
+        return operationError('not_reserved', 'Un turno atendido no se puede cancelar.');
+      }
+
+      const consultation = consultations.find(
+        (item) => item.id === appointment.consultationId
+          && item.appointmentId === appointment.id,
+      );
+      if (!consultation) {
+        return operationError('invalid', 'El turno no tiene una consulta vinculada válida.');
+      }
+
+      const updatedAppointment: Appointment = {
+        ...appointment,
+        status: 'cancelled',
+        calendarSyncStatus: 'sync_pending',
+        reminderStatus: appointment.reminderStatus === 'scheduled'
+          ? 'cancelled'
+          : appointment.reminderStatus,
+      };
+      const updatedConsultation: Consultation = { ...consultation, status: 'cancelled' };
+      const nextState: ConsultationState = {
+        appointments: appointments.map((item) =>
+          item.id === appointment.id ? updatedAppointment : item,
+        ),
+        consultations: consultations.map((item) =>
+          item.id === consultation.id ? updatedConsultation : item,
+        ),
+      };
+
+      currentState.current = nextState;
+      setState(nextState);
+      return {
+        ok: true,
+        appointment: updatedAppointment,
+        consultation: updatedConsultation,
+      };
+    },
+    [],
+  );
+
+  const completeAppointment = useCallback(
+    (
+      appointmentId: string,
+      notes: CompleteAppointmentInput,
+    ): AppointmentOperationResult => {
+      const { appointments, consultations } = currentState.current;
+      const appointment = appointments.find((item) => item.id === appointmentId);
+      if (!appointment) {
+        return operationError('not_found', 'No se encontró el turno solicitado.');
+      }
+      if (appointment.status !== 'reserved') {
+        return operationError('not_reserved', 'Solo se pueden marcar como atendidos turnos reservados.');
+      }
+
+      const consultation = consultations.find(
+        (item) => item.id === appointment.consultationId
+          && item.appointmentId === appointment.id,
+      );
+      if (!consultation) {
+        return operationError('invalid', 'El turno no tiene una consulta vinculada válida.');
+      }
+
+      const updatedAppointment: Appointment = {
+        ...appointment,
+        status: 'attended',
+        calendarSyncStatus: 'sync_pending',
+        reminderStatus: appointment.reminderStatus === 'scheduled'
+          ? 'cancelled'
+          : appointment.reminderStatus,
+      };
+      const updatedConsultation: Consultation = {
+        ...consultation,
+        status: 'completed',
+        evolution: notes.evolution.trim(),
+        indications: notes.indications.trim(),
+        observations: notes.observations.trim(),
+      };
+      const nextState: ConsultationState = {
+        appointments: appointments.map((item) =>
+          item.id === appointment.id ? updatedAppointment : item,
+        ),
+        consultations: consultations.map((item) =>
+          item.id === consultation.id ? updatedConsultation : item,
+        ),
+      };
+
+      currentState.current = nextState;
+      setState(nextState);
+      return {
+        ok: true,
+        appointment: updatedAppointment,
+        consultation: updatedConsultation,
+      };
+    },
+    [],
+  );
+
+  const value = useMemo(
+    () => ({
+      consultations: state.consultations,
+      appointments: state.appointments,
+      createConsultation,
+      createAppointment,
+      rescheduleAppointment,
+      cancelAppointment,
+      completeAppointment,
+    }),
+    [
+      state,
+      createConsultation,
+      createAppointment,
+      rescheduleAppointment,
+      cancelAppointment,
+      completeAppointment,
+    ],
+  );
+
+  return (
+    <ConsultationContext.Provider value={value}>
+      {children}
+    </ConsultationContext.Provider>
+  );
+}

@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { ConsultationProvider } from './features/consultations/ConsultationProvider';
 import { PatientProvider } from './features/patients/PatientProvider';
 import { AppLayout } from './layouts/AppLayout';
 import { AgendaPage } from './pages/AgendaPage';
@@ -12,19 +13,21 @@ import { RecetarioPage } from './pages/RecetarioPage';
 export function App() {
   return (
     <PatientProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route index element={<HomePage />} />
-            <Route path="pacientes" element={<PacientesPage />} />
-            <Route path="consultas" element={<ConsultasPage />} />
-            <Route path="agenda" element={<AgendaPage />} />
-            <Route path="planes" element={<PlanesPage />} />
-            <Route path="recetario" element={<RecetarioPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <ConsultationProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="pacientes" element={<PacientesPage />} />
+              <Route path="consultas" element={<ConsultasPage />} />
+              <Route path="agenda" element={<AgendaPage />} />
+              <Route path="planes" element={<PlanesPage />} />
+              <Route path="recetario" element={<RecetarioPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </ConsultationProvider>
     </PatientProvider>
   );
 }
