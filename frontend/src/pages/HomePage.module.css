@@ -1,0 +1,35 @@
+.welcome {
+  width: min(100%, 760px);
+  margin: clamp(48px, 12vh, 120px) auto;
+  padding: clamp(28px, 6vw, 64px);
+  border: 1px solid #dfe9e5;
+  border-radius: 28px;
+  background: radial-gradient(circle at 90% 5%, rgb(181 225 205 / 45%), transparent 32%), #fff;
+  box-shadow: 0 24px 70px rgb(22 69 55 / 9%);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: #26745c;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.welcome h1 {
+  max-width: 580px;
+  margin: 0;
+  color: #153d32;
+  font-size: clamp(2.2rem, 7vw, 4rem);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+
+.description {
+  max-width: 570px;
+  margin: 20px 0 30px;
+  color: #52665f;
+  font-size: 1.08rem;
+  line-height: 1.7;
+}
