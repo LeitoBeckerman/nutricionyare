@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import brandMark from '../assets/brand-mark.svg';
+import brandMark from '../assets/logo_yare.jpg';
 
 export function AppHeader() {
   return (
@@ -8,7 +8,7 @@ export function AppHeader() {
         <img alt="" className="brand-mark" height="38" src={brandMark} width="38" />
         <span>Nutricion-App</span>
       </Link>
-      <span className="header-label">Gestión de consultorio</span>
+      <span className="header-label">Gestionar consulta</span>
     </header>
   );
 }
