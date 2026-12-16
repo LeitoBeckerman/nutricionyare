@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "db:generate": "npm run prisma:generate --workspace backend",
     "db:migrate": "npm run prisma:migrate --workspace backend",
-    "db:deploy": "npm run prisma:deploy --workspace backend"
+    "db:deploy": "npm run prisma:deploy --workspace backend",
+    "db:check": "npm run db:check --workspace backend"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",

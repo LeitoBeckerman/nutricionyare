@@ -82,6 +82,9 @@ function getStatusLabel(status: Appointment['status']): string {
   if (status === 'attended') {
     return 'Atendido';
   }
+  if (status === 'absent') {
+    return 'Ausente';
+  }
   if (status === 'cancelled') {
     return 'Cancelado';
   }
@@ -91,6 +94,9 @@ function getStatusLabel(status: Appointment['status']): string {
 function getPatientProfile(patient: Patient | undefined): string {
   if (!patient) {
     return 'Paciente no disponible';
+  }
+  if (patient.isDatabaseRecord) {
+    return patient.sex ? `Sexo · ${patient.sex}` : 'Paciente registrado';
   }
   if (patient.profileType === 'pediatric') {
     return `Pediátrico · ${patient.ageMonths} meses · ${patient.weightKg} kg`;
@@ -105,7 +111,7 @@ function getAppointmentPriority(status: Appointment['status']): number {
   if (status === 'attended') {
     return 1;
   }
-  return 2;
+  return status === 'absent' ? 2 : 3;
 }
 
 export function AgendaPage() {
@@ -113,6 +119,7 @@ export function AgendaPage() {
   const {
     appointments,
     consultations,
+    appointmentsLoadError,
     createAppointment,
     rescheduleAppointment,
     cancelAppointment,
@@ -152,6 +159,7 @@ export function AgendaPage() {
   const reservedCount = appointments.filter((appointment) => appointment.status === 'reserved').length;
   const attendedCount = appointments.filter((appointment) => appointment.status === 'attended').length;
   const cancelledCount = appointments.filter((appointment) => appointment.status === 'cancelled').length;
+  const absentCount = appointments.filter((appointment) => appointment.status === 'absent').length;
 
   function setFeedback(
     appointmentId: string,
@@ -322,9 +330,18 @@ export function AgendaPage() {
           <span className={styles.summaryValue}>{cancelledCount}</span>
           <span>Cancelados</span>
         </div>
+        <div className={`${styles.summaryItem} ${styles.absentSummary}`}>
+          <span className={styles.summaryValue}>{absentCount}</span>
+          <span>Ausentes</span>
+        </div>
       </section>
 
       <section aria-labelledby="create-appointment-title" className={styles.createPanel}>
+        {appointmentsLoadError && (
+          <p className={styles.errorMessage} role="alert">
+            No se pudieron cargar los turnos de tu consultorio: {appointmentsLoadError}
+          </p>
+        )}
         <div className={styles.sectionHeading}>
           <div>
             <p className={styles.eyebrow}>Nuevo turno</p>
@@ -409,6 +426,10 @@ export function AgendaPage() {
             <button className={styles.primaryButton} type="submit">Guardar turno</button>
           </div>
         </form>
+        <p className={styles.emptyState}>
+          Los turnos guardados se cargan desde tu cuenta. Los nuevos turnos de esta pantalla aún
+          se conservan solo durante esta sesión.
+        </p>
       </section>
 
       <section aria-labelledby="appointments-title" className={styles.appointmentsSection}>
@@ -438,12 +459,16 @@ export function AgendaPage() {
                   <summary className={styles.appointmentSummary}>
                     <span className={styles.statusDot} aria-hidden="true" />
                     <span className={styles.appointmentMain}>
-                      <strong>{patient?.name ?? 'Paciente no disponible'}</strong>
+                      <strong>
+                        {patient?.name ?? appointment.patientName ?? 'Paciente no disponible'}
+                      </strong>
                       <span>
                         {formatDateTime(appointment.startsAt)} · {formatTimeRange(appointment)}
                         {' · '}{formatDurationHours(appointment.durationMinutes)} h
                       </span>
-                      <span>{consultation?.reason ?? 'Motivo no disponible'}</span>
+                      <span>
+                        {consultation?.reason ?? appointment.reason ?? 'Motivo no disponible'}
+                      </span>
                     </span>
                     <span className={`${styles.statusBadge} ${styles[appointment.status]}`}>
                       {getStatusLabel(appointment.status)}
@@ -456,7 +481,9 @@ export function AgendaPage() {
                       <span>{getPatientProfile(patient)}</span>
                       <span>ID paciente: {appointment.patientId}</span>
                       <span>ID turno: {appointment.id}</span>
-                      <span>ID consulta: {appointment.consultationId}</span>
+                      {appointment.consultationId && (
+                        <span>ID consulta: {appointment.consultationId}</span>
+                      )}
                     </div>
 
                     <div className={styles.integrationStatus}>
@@ -482,7 +509,13 @@ export function AgendaPage() {
                     </div>
 
                     {appointment.status === 'reserved' && (
-                      <>
+                      appointment.isDatabaseRecord ? (
+                        <p className={styles.emptyState}>
+                          Turno cargado desde la base de datos. La edición de turnos guardados
+                          todavía no está disponible en esta pantalla.
+                        </p>
+                      ) : (
+                        <>
                         <form
                           className={styles.inlineForm}
                           onSubmit={(event) => handleReschedule(event, appointment)}
@@ -588,7 +621,8 @@ export function AgendaPage() {
                         >
                           Cancelar turno
                         </button>
-                      </>
+                        </>
+                      )
                     )}
 
                     {feedback && (

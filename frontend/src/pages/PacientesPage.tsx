@@ -10,7 +10,7 @@ import { usePatients } from '../features/patients/usePatients';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import styles from './PacientesPage.module.css';
 
-interface PatientFormValues extends PatientRecordInput {}
+type PatientFormValues = PatientRecordInput;
 
 function emptyForm(): PatientFormValues {
   return {
@@ -173,7 +173,7 @@ export function PacientesPage() {
             </p>
           )}
           {isLoadingPatients && (
-            <p className={styles.panelDescription} role="status">Cargando pacientes guardados...</p>
+            <p className={styles.panelDescription}>Cargando pacientes guardados...</p>
           )}
           <ul className={styles.patientList}>
             {patients.map((patient) => (
@@ -202,10 +202,15 @@ export function PacientesPage() {
               </li>
             ))}
           </ul>
-          <p className={styles.exampleNote}>
-            Los perfiles iniciales identificados como pediátrico o adulto son ejemplos de la sesión.
-            Los nuevos registros se guardan en la base de datos.
-          </p>
+          {!isLoadingPatients && patients.length === 0 && (
+            <p className={styles.panelDescription}>Todavía no hay pacientes registrados.</p>
+          )}
+          {patients.some((patient) => !patient.isDatabaseRecord) && (
+            <p className={styles.exampleNote}>
+              Los perfiles iniciales identificados como pediátrico o adulto son ejemplos de la sesión.
+              Los nuevos registros se guardan en la base de datos.
+            </p>
+          )}
         </section>
 
         <section aria-labelledby="patient-form-title" className={styles.formPanel}>

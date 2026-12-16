@@ -13,6 +13,7 @@ import type {
 export interface ConsultationContextValue {
   consultations: Consultation[];
   appointments: Appointment[];
+  appointmentsLoadError: string;
   createConsultation: (input: CreateConsultationInput) => CreateConsultationResult;
   createAppointment: (input: CreateAppointmentInput) => AppointmentOperationResult;
   rescheduleAppointment: (input: RescheduleAppointmentInput) => AppointmentOperationResult;

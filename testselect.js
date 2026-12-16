@@ -16,7 +16,7 @@ const pool = new Pool({
 
 (async () => {
   try {
-    const res = await pool.query('SELECT * FROM profesionales LIMIT 10;');
+    const res = await pool.query('SELECT * FROM profesionales;');
     console.table(res.rows);
   } catch (err) {
     console.error('Error en SELECT:', err);

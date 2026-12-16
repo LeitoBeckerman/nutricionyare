@@ -1,10 +1,8 @@
 import {
   BadRequestException,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { CreatePatientDto } from './dto/create-patient.dto.js';
@@ -14,23 +12,21 @@ import { UpdatePatientDto } from './dto/update-patient.dto.js';
 export class PatientsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly configService: ConfigService,
   ) {}
 
-  async findAll() {
-    const profesionalId = this.getProfessionalId();
+  async findAll(professionalId: string) {
     const patients = await this.prisma.paciente.findMany({
-      where: { profesionalId, activo: true },
+      where: { profesionalId: BigInt(professionalId), activo: true },
       orderBy: [{ apellido: 'asc' }, { nombre: 'asc' }],
     });
 
     return patients.map((patient) => this.toResponse(patient));
   }
 
-  async create(dto: CreatePatientDto) {
+  async create(dto: CreatePatientDto, professionalId: string) {
     const patient = await this.prisma.paciente.create({
       data: {
-        profesionalId: this.getProfessionalId(),
+        profesionalId: BigInt(professionalId),
         nombre: dto.name.trim(),
         apellido: dto.surname.trim(),
         dni: this.optionalValue(dto.dni),
@@ -46,9 +42,9 @@ export class PatientsService {
     return this.toResponse(patient);
   }
 
-  async update(id: string, dto: UpdatePatientDto) {
+  async update(id: string, dto: UpdatePatientDto, professionalId: string) {
     const patientId = this.parsePatientId(id);
-    const profesionalId = this.getProfessionalId();
+    const profesionalId = BigInt(professionalId);
     const existing = await this.prisma.paciente.findFirst({
       where: { id: patientId, profesionalId, activo: true },
       select: { id: true },
@@ -77,16 +73,6 @@ export class PatientsService {
       data,
     });
     return this.toResponse(patient);
-  }
-
-  private getProfessionalId(): bigint {
-    const configuredId = this.configService.get<number>('defaultProfessionalId');
-    if (!configuredId || !Number.isSafeInteger(configuredId) || configuredId <= 0) {
-      throw new InternalServerErrorException(
-        'Configura DEFAULT_PROFESSIONAL_ID con el ID de un profesional existente.',
-      );
-    }
-    return BigInt(configuredId);
   }
 
   private parsePatientId(id: string): bigint {

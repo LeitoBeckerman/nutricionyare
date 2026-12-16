@@ -81,7 +81,7 @@
 
 .statusSummary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -116,6 +116,10 @@
 
 .cancelledSummary .summaryValue {
   color: #a45b4e;
+}
+
+.absentSummary .summaryValue {
+  color: #83639a;
 }
 
 .createPanel,
@@ -307,6 +311,11 @@
   background: #fff;
 }
 
+.appointmentCard.absent {
+  border-left-color: #9577aa;
+  background: #fff;
+}
+
 .appointmentSummary {
   display: flex;
   min-height: 82px;
@@ -335,6 +344,10 @@
 
 .cancelled .statusDot {
   background: #c47a6d;
+}
+
+.absent .statusDot {
+  background: #9577aa;
 }
 
 .appointmentMain {
@@ -379,6 +392,11 @@
 .statusBadge.cancelled {
   background: #fae9e5;
   color: #a35445;
+}
+
+.statusBadge.absent {
+  background: #f1eaf5;
+  color: #76598a;
 }
 
 .expandMark {
@@ -459,6 +477,7 @@
   }
 
   .statusSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 

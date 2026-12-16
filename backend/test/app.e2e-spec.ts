@@ -4,6 +4,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 
+if (!process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = 'test-only-secret-with-at-least-32-characters';
+}
+
 describe('API health endpoint', () => {
   let app: INestApplication;
 

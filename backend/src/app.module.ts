@@ -1,6 +1,7 @@
 import { ConfigModule } from '@nestjs/config';
 import Joi from 'joi';
 import { Module } from '@nestjs/common';
+import { resolve } from 'node:path';
 import { configuration } from './config/configuration.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -10,19 +11,26 @@ import { ConsultationsModule } from './modules/consultations/consultations.modul
 import { PatientsModule } from './modules/patients/patients.module.js';
 
 const environment = process.env.NODE_ENV ?? 'development';
+const projectRoot = resolve(__dirname, '../..');
+const environmentFiles = environment === 'development'
+  ? [
+      resolve(projectRoot, '.env.development'),
+      resolve(projectRoot, '.env'),
+    ]
+  : [resolve(projectRoot, `.env.${environment}`)];
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: [`.env.${environment}`, '.env'],
+      envFilePath: environmentFiles,
       load: [configuration],
       validationSchema: Joi.object({
         NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
         PORT: Joi.number().port().default(3000),
         FRONTEND_URL: Joi.string().uri().default('http://localhost:5173'),
-        DATABASE_URL: Joi.string().optional(),
-        DEFAULT_PROFESSIONAL_ID: Joi.number().integer().positive().optional(),
+        DATABASE_URL: Joi.string().uri({ scheme: ['postgresql', 'postgres'] }).optional(),
+        JWT_SECRET: Joi.string().min(32).required(),
       }),
     }),
     AuthModule,

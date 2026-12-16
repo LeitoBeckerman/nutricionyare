@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { usePatients } from '../patients/usePatients';
 import { ConsultationContext } from './ConsultationContext';
@@ -12,6 +12,8 @@ import type {
   CreateConsultationResult,
   RescheduleAppointmentInput,
 } from '../../types/consultation';
+import { getAppointmentRecords } from './appointmentService';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 
 interface ConsultationState {
   consultations: Consultation[];
@@ -25,7 +27,11 @@ function localDateAt(offsetDays: number, hour: number, minute: number): string {
   return date.toISOString();
 }
 
-function createInitialState(): ConsultationState {
+function createInitialState(includeExamples: boolean): ConsultationState {
+  if (!includeExamples) {
+    return { consultations: [], appointments: [] };
+  }
+
   const completedStartsAt = localDateAt(-2, 10, 0);
   const reservedStartsAt = localDateAt(1, 9, 30);
 
@@ -148,9 +154,64 @@ interface ConsultationProviderProps {
 
 export function ConsultationProvider({ children }: ConsultationProviderProps) {
   const { patients } = usePatients();
-  const [state, setState] = useState(createInitialState);
+  const hasSession = Boolean(window.sessionStorage.getItem('nutriquenta_session'));
+  const [state, setState] = useState(() =>
+    createInitialState(!hasSession),
+  );
+  const [appointmentsLoadError, setAppointmentsLoadError] = useState('');
   const currentState = useRef(state);
   const nextId = useRef(1);
+
+  useEffect(() => {
+    if (!hasSession) return;
+    let isMounted = true;
+    getAppointmentRecords()
+      .then((records) => {
+        if (!isMounted) return;
+        const persistedAppointments: Appointment[] = records.map((record) => ({
+          id: record.id,
+          patientId: record.patientId,
+          patientName: record.patientName,
+          consultationId: '',
+          startsAt: record.startsAt,
+          durationMinutes: Math.round(
+            (new Date(record.endsAt).getTime() - new Date(record.startsAt).getTime()) / 60_000,
+          ),
+          status: record.status === 'atendido'
+            ? 'attended'
+            : record.status === 'cancelado'
+              ? 'cancelled'
+              : record.status === 'ausente'
+                ? 'absent'
+                : 'reserved',
+          calendarEventId: null,
+          calendarSyncStatus: 'not_synced',
+          reminderChannel: null,
+          reminderStatus: 'not_scheduled',
+          reason: record.reason ?? '',
+          isDatabaseRecord: true,
+        }));
+        const nextState = {
+          ...currentState.current,
+          appointments: [
+            ...persistedAppointments,
+            ...currentState.current.appointments.filter(
+              (appointment) => !appointment.isDatabaseRecord,
+            ),
+          ],
+        };
+        currentState.current = nextState;
+        setState(nextState);
+        setAppointmentsLoadError('');
+      })
+      .catch((error: unknown) => {
+        if (isMounted) setAppointmentsLoadError(getErrorMessage(error));
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [hasSession]);
 
   const createConsultation = useCallback(
     (input: CreateConsultationInput): CreateConsultationResult => {
@@ -490,6 +551,7 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
     () => ({
       consultations: state.consultations,
       appointments: state.appointments,
+      appointmentsLoadError,
       createConsultation,
       createAppointment,
       rescheduleAppointment,
@@ -498,6 +560,7 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
     }),
     [
       state,
+      appointmentsLoadError,
       createConsultation,
       createAppointment,
       rescheduleAppointment,

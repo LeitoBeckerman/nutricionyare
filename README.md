@@ -41,15 +41,17 @@ No hay comandos `db:up`/`db:down`: se agregarán cuando se incorpore Docker o se
 
 ## Variables de entorno
 
-Los ejemplos por entorno están en `frontend/.env.development.example`, `frontend/.env.production.example` y `backend/.env.development.example`, `backend/.env.test.example`, `backend/.env.production.example`. Para desarrollo local, copiar el ejemplo de backend a `backend/.env` (lo leen tanto Nest como Prisma CLI); Vite carga `frontend/.env.development`. Testing puede usar `backend/.env.test`; producción debe recibir las variables desde el entorno de despliegue. Los archivos `.env` reales están ignorados por Git. No incluir secretos en el repositorio.
+Los ejemplos backend están en `.env.example`, `.env.test.example` y `.env.production.example`; Nest y Prisma cargan el `.env` correspondiente desde la raíz del repositorio, independientemente de la carpeta desde la que se inicien. Test y producción no usan el `.env` local como fallback. Vite mantiene sus propias plantillas en `frontend/`. Los archivos `.env` reales están ignorados por Git. No incluir secretos en el repositorio.
 
 - `VITE_API_URL`: URL base de la API; por defecto `http://localhost:3000/api`.
 - `PORT`: puerto de la API; por defecto `3000`.
 - `FRONTEND_URL`: origen permitido por CORS; por defecto `http://localhost:5173`.
 - `DATABASE_URL`: conexión PostgreSQL usada por Prisma cuando se invoque una operación de base de datos.
-- `DEFAULT_PROFESSIONAL_ID`: ID de un profesional existente; se usa para vincular y filtrar los pacientes mientras no haya autenticación.
+- `JWT_SECRET`: secreto aleatorio de al menos 32 caracteres para firmar tokens de sesión.
 
-Para desarrollo local, `DATABASE_URL` puede apuntar a una base PostgreSQL local. Aplicar [schema.sql](schema.sql), configurar `DEFAULT_PROFESSIONAL_ID` con el ID de un profesional existente y generar el cliente Prisma con `npm run db:generate`. Para testing y producción, configurar valores separados en el entorno de ejecución; para Amazon RDS usar el endpoint, puerto, base y credenciales proporcionados por el entorno, y almacenar el secreto fuera del código (por ejemplo, AWS Secrets Manager). Consultar [la guía de base de datos](docs/database.md).
+Para desarrollo local, `DATABASE_URL` puede apuntar a una base PostgreSQL local. Para RDS, conserva las credenciales de `DB_*` y establece en el `.env` raíz un `DATABASE_URL` con usuario y contraseña codificados como URL, `sslmode=verify-full` y `sslrootcert` apuntando a `global-bundle.pem`. Aplicar [schema.sql](schema.sql), configurar un `JWT_SECRET` local aleatorio y generar el cliente Prisma con `npm run db:generate`. Para testing y producción, configurar valores separados en el entorno de ejecución y no usar la base productiva en pruebas. Consultar [la guía de base de datos](docs/database.md).
+
+La aplicación inicia en `/login`; el alta de profesionales está disponible desde la pantalla de acceso. Los profesionales pueden registrar su cuenta, iniciar sesión y gestionar pacientes asociados a su propio ID. Las rutas privadas requieren un JWT de ocho horas enviado como `Bearer`.
 
 ## Estructura
 

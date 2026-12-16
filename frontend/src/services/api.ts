@@ -8,3 +8,37 @@ export const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+api.interceptors.request.use((config) => {
+  const session = window.sessionStorage.getItem('nutriquenta_session');
+  if (session) {
+    try {
+      const parsed: unknown = JSON.parse(session);
+      if (
+        typeof parsed === 'object'
+        && parsed !== null
+        && 'accessToken' in parsed
+        && typeof parsed.accessToken === 'string'
+      ) {
+        config.headers.Authorization = `Bearer ${parsed.accessToken}`;
+      }
+    } catch {
+      window.sessionStorage.removeItem('nutriquenta_session');
+    }
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (
+      axios.isAxiosError(error)
+      && error.response?.status === 401
+      && window.sessionStorage.getItem('nutriquenta_session')
+    ) {
+      window.dispatchEvent(new Event('nutriquenta:session-expired'));
+    }
+    return Promise.reject(error);
+  },
+);

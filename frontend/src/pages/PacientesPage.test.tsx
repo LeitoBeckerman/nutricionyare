@@ -32,6 +32,15 @@ const storedPatient = {
 
 describe('PacientesPage', () => {
   beforeEach(() => {
+    window.sessionStorage.setItem('nutriquenta_session', JSON.stringify({
+      accessToken: 'test-token',
+      professional: {
+        id: '7',
+        nombre: 'Ana',
+        apellido: 'Díaz',
+        email: 'ana@example.com',
+      },
+    }));
     vi.clearAllMocks();
     getPatientRecords.mockResolvedValue([]);
     createPatientRecord.mockResolvedValue(storedPatient);
@@ -70,7 +79,7 @@ describe('PacientesPage', () => {
       }),
     );
     expect(screen.getByRole('button', { name: /Marta Díaz/ })).toBeInTheDocument();
-    expect(screen.getByText('ID 42')).toBeInTheDocument();
+    expect(screen.getAllByText('ID 42')).toHaveLength(2);
   });
 
   it('carga registros guardados y persiste sus cambios', async () => {

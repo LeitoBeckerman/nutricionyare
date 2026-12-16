@@ -95,12 +95,18 @@ interface PatientProviderProps {
 }
 
 export function PatientProvider({ children }: PatientProviderProps) {
-  const [patients, setPatients] = useState<Patient[]>(initialPatients);
-  const [isLoadingPatients, setIsLoadingPatients] = useState(true);
+  const [patients, setPatients] = useState<Patient[]>(() =>
+    window.sessionStorage.getItem('nutriquenta_session') ? [] : initialPatients,
+  );
+  const [isLoadingPatients, setIsLoadingPatients] = useState(
+    () => Boolean(window.sessionStorage.getItem('nutriquenta_session')),
+  );
   const [patientLoadError, setPatientLoadError] = useState('');
   const nextId = useRef(1);
 
   useEffect(() => {
+    if (!window.sessionStorage.getItem('nutriquenta_session')) return;
+
     let isMounted = true;
     getPatientRecords()
       .then((records) => {

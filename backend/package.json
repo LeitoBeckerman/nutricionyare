@@ -10,16 +10,19 @@
     "lint": "eslint src test",
     "test": "vitest run && vitest run --config ./vitest.config.e2e.mts",
     "test:e2e": "vitest run --config ./vitest.config.e2e.mts",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy"
+    "prisma:generate": "node scripts/prisma.cjs generate",
+    "prisma:migrate": "node scripts/prisma.cjs migrate dev",
+    "prisma:deploy": "node scripts/prisma.cjs migrate deploy",
+    "db:check": "node scripts/check-database.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.2.12",
+    "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.2.12",
     "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.2",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "joi": "^18.0.1",

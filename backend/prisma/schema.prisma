@@ -18,6 +18,7 @@ model Profesional {
   createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
   pacientes           Paciente[]
+  turnos              Agenda[]
 
   @@map("profesionales")
 }
@@ -38,9 +39,31 @@ model Paciente {
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
   profesional    Profesional @relation(fields: [profesionalId], references: [id], map: "fk_pacientes_profesional")
+  turnos         Agenda[]
 
   @@index([profesionalId], map: "idx_pacientes_profesional_id")
   @@index([apellido, nombre], map: "idx_pacientes_apellido_nombre")
   @@index([dni], map: "idx_pacientes_dni")
   @@map("pacientes")
+}
+
+model Agenda {
+  id              BigInt      @id @default(autoincrement())
+  profesionalId   BigInt      @map("profesional_id")
+  pacienteId      BigInt      @map("paciente_id")
+  fechaHoraInicio DateTime    @map("fecha_hora_inicio") @db.Timestamptz(6)
+  fechaHoraFin    DateTime    @map("fecha_hora_fin") @db.Timestamptz(6)
+  estado          String      @db.VarChar(20)
+  motivo          String?     @db.VarChar(255)
+  observaciones   String?
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  profesional     Profesional @relation(fields: [profesionalId], references: [id], map: "fk_agenda_profesional")
+  paciente        Paciente    @relation(fields: [pacienteId], references: [id], map: "fk_agenda_paciente")
+
+  @@index([profesionalId], map: "idx_agenda_profesional_id")
+  @@index([pacienteId], map: "idx_agenda_paciente_id")
+  @@index([fechaHoraInicio], map: "idx_agenda_fecha_hora_inicio")
+  @@index([profesionalId, fechaHoraInicio], map: "idx_agenda_profesional_inicio")
+  @@map("agenda")
 }

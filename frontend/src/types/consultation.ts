@@ -1,5 +1,5 @@
 export type ConsultationStatus = 'completed' | 'reserved' | 'cancelled';
-export type AppointmentStatus = 'attended' | 'reserved' | 'cancelled';
+export type AppointmentStatus = 'attended' | 'reserved' | 'cancelled' | 'absent';
 export type CalendarSyncStatus = 'not_synced' | 'sync_pending' | 'synced' | 'failed';
 export type AppointmentReminderStatus =
   | 'not_scheduled'
@@ -32,6 +32,9 @@ export interface Appointment {
   calendarSyncStatus: CalendarSyncStatus;
   reminderChannel: 'whatsapp' | null;
   reminderStatus: AppointmentReminderStatus;
+  reason?: string;
+  patientName?: string;
+  isDatabaseRecord?: boolean;
 }
 
 export interface CreateConsultationInput {

@@ -1,0 +1,125 @@
+.authPage {
+  display: grid;
+  min-height: calc(100vh - 152px);
+  place-items: center;
+  padding: 48px 0;
+}
+
+.authCard {
+  width: min(100%, 480px);
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid #e3ebe5;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgb(34 62 47 / 7%);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: #63806d;
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.authCard h1 {
+  margin: 0;
+  color: #203d31;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2rem, 6vw, 2.7rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.description {
+  margin: 10px 0 25px;
+  color: #718078;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 7px;
+}
+
+.field label {
+  color: #526357;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 12px;
+  border: 1px solid #dfe7df;
+  border-radius: 11px;
+  background: #fff;
+  color: #33493a;
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.field input:focus-visible,
+.submitButton:focus-visible,
+.authLink:focus-visible {
+  outline: 2px solid #63806d;
+  outline-offset: 3px;
+}
+
+.submitButton {
+  min-height: 46px;
+  margin-top: 4px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 11px;
+  background: #35674d;
+  color: white;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+
+.submitButton:hover {
+  background: #28583f;
+}
+
+.submitButton:disabled {
+  background: #8ca897;
+  cursor: wait;
+}
+
+.feedback {
+  margin: 0;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: #f0f6ef;
+  color: #426a4b;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.feedbackError {
+  background: #fff4ef;
+  color: #985b43;
+}
+
+.authLink {
+  display: inline-block;
+  margin-top: 20px;
+  color: #35674d;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.authLink:hover {
+  text-decoration: underline;
+}
