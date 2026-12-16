@@ -1,0 +1,5 @@
+ALTER TABLE plantillas_planes
+    ADD COLUMN IF NOT EXISTS metadatos JSONB NOT NULL DEFAULT '{}'::JSONB;
+
+ALTER TABLE planes_alimentarios
+    ADD COLUMN IF NOT EXISTS metadatos JSONB NOT NULL DEFAULT '{}'::JSONB;

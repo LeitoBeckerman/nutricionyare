@@ -9,6 +9,8 @@ import { AppointmentsModule } from './modules/appointments/appointments.module.j
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConsultationsModule } from './modules/consultations/consultations.module.js';
 import { PatientsModule } from './modules/patients/patients.module.js';
+import { PlansModule } from './modules/plans/plans.module.js';
+import { ClinicalRecordsModule } from './modules/clinical-records/clinical-records.module.js';
 
 const environment = process.env.NODE_ENV ?? 'development';
 const projectRoot = resolve(__dirname, '../..');
@@ -37,6 +39,8 @@ const environmentFiles = environment === 'development'
     PatientsModule,
     AppointmentsModule,
     ConsultationsModule,
+    PlansModule,
+    ClinicalRecordsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

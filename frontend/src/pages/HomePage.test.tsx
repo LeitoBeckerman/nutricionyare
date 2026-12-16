@@ -2,15 +2,21 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { PatientProvider } from '../features/patients/PatientProvider';
+import { ConsultationProvider } from '../features/consultations/ConsultationProvider';
+import { PlanProvider } from '../features/plans/PlanProvider';
 import { HomePage } from './HomePage';
 
 describe('HomePage', () => {
   it('muestra el resumen del consultorio y conserva la comprobación de la API', () => {
     render(
       <PatientProvider>
-        <MemoryRouter>
-          <HomePage />
-        </MemoryRouter>
+        <ConsultationProvider>
+          <PlanProvider>
+            <MemoryRouter>
+              <HomePage />
+            </MemoryRouter>
+          </PlanProvider>
+        </ConsultationProvider>
       </PatientProvider>,
     );
 

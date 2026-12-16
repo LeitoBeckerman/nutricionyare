@@ -12,7 +12,15 @@ import type {
   CreateConsultationResult,
   RescheduleAppointmentInput,
 } from '../../types/consultation';
-import { getAppointmentRecords } from './appointmentService';
+import {
+  createAppointmentRecord as createAppointmentRequest,
+  getAppointmentRecords,
+  updateAppointmentRecord as updateAppointmentRequest,
+} from './appointmentService';
+import {
+  createConsultationRecord as createConsultationRequest,
+  getConsultationRecords,
+} from './consultationService';
 import { getErrorMessage } from '../../utils/getErrorMessage';
 
 interface ConsultationState {
@@ -165,23 +173,23 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
   useEffect(() => {
     if (!hasSession) return;
     let isMounted = true;
-    getAppointmentRecords()
-      .then((records) => {
+    Promise.all([getAppointmentRecords(), getConsultationRecords()])
+      .then(([records, consultationRecords]) => {
         if (!isMounted) return;
         const persistedAppointments: Appointment[] = records.map((record) => ({
           id: record.id,
           patientId: record.patientId,
           patientName: record.patientName,
-          consultationId: '',
+          consultationId: record.consultationId,
           startsAt: record.startsAt,
           durationMinutes: Math.round(
             (new Date(record.endsAt).getTime() - new Date(record.startsAt).getTime()) / 60_000,
           ),
-          status: record.status === 'atendido'
+          status: record.status === 'attended' || record.status === 'atendido'
             ? 'attended'
-            : record.status === 'cancelado'
+            : record.status === 'cancelled' || record.status === 'cancelado'
               ? 'cancelled'
-              : record.status === 'ausente'
+              : record.status === 'absent' || record.status === 'ausente'
                 ? 'absent'
                 : 'reserved',
           calendarEventId: null,
@@ -191,14 +199,14 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
           reason: record.reason ?? '',
           isDatabaseRecord: true,
         }));
-        const nextState = {
-          ...currentState.current,
-          appointments: [
-            ...persistedAppointments,
-            ...currentState.current.appointments.filter(
-              (appointment) => !appointment.isDatabaseRecord,
+        const nextState: ConsultationState = {
+          consultations: [
+            ...consultationRecords,
+            ...currentState.current.consultations.filter(
+              (consultation) => !/^\d+$/.test(consultation.id),
             ),
           ],
+          appointments: persistedAppointments,
         };
         currentState.current = nextState;
         setState(nextState);
@@ -214,7 +222,7 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
   }, [hasSession]);
 
   const createConsultation = useCallback(
-    (input: CreateConsultationInput): CreateConsultationResult => {
+    async (input: CreateConsultationInput): Promise<CreateConsultationResult> => {
       if (!patients.some((patient) => patient.id === input.patientId)) {
         return {
           ok: false,
@@ -257,6 +265,48 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
         };
       }
 
+      if (hasSession) {
+        try {
+          const consultation = await createConsultationRequest({
+            ...input,
+            startsAt: startDate.toISOString(),
+            status: isFuture ? 'reserved' : input.status,
+          });
+          const appointment = consultation.appointmentId
+            ? {
+                ...createAppointmentRecord(
+                  consultation.appointmentId,
+                  consultation.id,
+                  consultation.patientId,
+                  consultation.startsAt,
+                  input.durationMinutes,
+                ),
+                status: consultation.status === 'completed'
+                  ? 'attended' as const
+                  : consultation.status === 'cancelled'
+                    ? 'cancelled' as const
+                    : 'reserved' as const,
+                isDatabaseRecord: true,
+              }
+            : null;
+          const nextState: ConsultationState = {
+            consultations: [consultation, ...currentState.current.consultations],
+            appointments: appointment
+              ? [appointment, ...currentState.current.appointments]
+              : currentState.current.appointments,
+          };
+          currentState.current = nextState;
+          setState(nextState);
+          return { ok: true, consultation, appointment };
+        } catch (error) {
+          return {
+            ok: false,
+            code: 'invalid',
+            message: getErrorMessage(error),
+          };
+        }
+      }
+
       const sequence = nextId.current;
       nextId.current += 1;
       const consultationId = `consultation-${sequence}`;
@@ -294,11 +344,11 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
       setState(nextState);
       return { ok: true, consultation, appointment };
     },
-    [patients],
+    [hasSession, patients],
   );
 
   const createAppointment = useCallback(
-    (input: CreateAppointmentInput): AppointmentOperationResult => {
+    async (input: CreateAppointmentInput): Promise<AppointmentOperationResult> => {
       const startDate = new Date(input.startsAt);
       const startsAt = startDate.getTime();
       if (
@@ -312,6 +362,56 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
           'invalid',
           'Selecciona un paciente e ingresa un horario futuro, una duración y un motivo válidos.',
         );
+      }
+
+      if (hasSession) {
+        try {
+          const record = await createAppointmentRequest({
+            patientId: input.patientId,
+            startsAt: startDate.toISOString(),
+            durationMinutes: input.durationMinutes,
+            reason: input.reason.trim(),
+          });
+          const consultationId = record.consultationId;
+          const appointment: Appointment = {
+            id: record.id,
+            patientId: record.patientId,
+            patientName: record.patientName,
+            consultationId,
+            startsAt: record.startsAt,
+            durationMinutes: Math.round(
+              (new Date(record.endsAt).getTime() - new Date(record.startsAt).getTime()) / 60_000,
+            ),
+            status: 'reserved',
+            calendarEventId: null,
+            calendarSyncStatus: 'not_synced',
+            reminderChannel: null,
+            reminderStatus: 'not_scheduled',
+            reason: record.reason ?? '',
+            isDatabaseRecord: true,
+          };
+          const consultation: Consultation = {
+            id: consultationId,
+            patientId: record.patientId,
+            appointmentId: record.id,
+            startsAt: record.startsAt,
+            reason: record.reason ?? '',
+            clinicalSummary: '',
+            evolution: '',
+            indications: '',
+            observations: '',
+            status: 'reserved',
+          };
+          const nextState: ConsultationState = {
+            consultations: [consultation, ...currentState.current.consultations],
+            appointments: [appointment, ...currentState.current.appointments],
+          };
+          currentState.current = nextState;
+          setState(nextState);
+          return { ok: true, appointment, consultation };
+        } catch (error) {
+          return operationError('invalid', getErrorMessage(error));
+        }
       }
 
       if (
@@ -360,11 +460,11 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
       setState(nextState);
       return { ok: true, appointment, consultation };
     },
-    [patients],
+    [hasSession, patients],
   );
 
   const rescheduleAppointment = useCallback(
-    (input: RescheduleAppointmentInput): AppointmentOperationResult => {
+    async (input: RescheduleAppointmentInput): Promise<AppointmentOperationResult> => {
       const { appointments, consultations } = currentState.current;
       const appointment = appointments.find((item) => item.id === input.appointmentId);
       if (!appointment) {
@@ -408,6 +508,37 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
         return operationError('invalid', 'El turno no tiene una consulta vinculada válida.');
       }
 
+      if (hasSession) {
+        try {
+          const record = await updateAppointmentRequest(appointment.id, {
+            startsAt: startDate.toISOString(),
+            durationMinutes: input.durationMinutes,
+          });
+          const updatedAppointment: Appointment = {
+            ...appointment,
+            startsAt: record.startsAt,
+            durationMinutes: Math.round(
+              (new Date(record.endsAt).getTime() - new Date(record.startsAt).getTime()) / 60_000,
+            ),
+            calendarSyncStatus: 'sync_pending',
+          };
+          const updatedConsultation = { ...consultation, startsAt: record.startsAt };
+          const nextState: ConsultationState = {
+            appointments: appointments.map((item) =>
+              item.id === appointment.id ? updatedAppointment : item,
+            ),
+            consultations: consultations.map((item) =>
+              item.id === consultation.id ? updatedConsultation : item,
+            ),
+          };
+          currentState.current = nextState;
+          setState(nextState);
+          return { ok: true, appointment: updatedAppointment, consultation: updatedConsultation };
+        } catch (error) {
+          return operationError('invalid', getErrorMessage(error));
+        }
+      }
+
       const normalizedStartsAt = startDate.toISOString();
       const updatedAppointment: Appointment = {
         ...appointment,
@@ -439,11 +570,11 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
         consultation: updatedConsultation,
       };
     },
-    [],
+    [hasSession],
   );
 
   const cancelAppointment = useCallback(
-    (appointmentId: string): AppointmentOperationResult => {
+    async (appointmentId: string): Promise<AppointmentOperationResult> => {
       const { appointments, consultations } = currentState.current;
       const appointment = appointments.find((item) => item.id === appointmentId);
       if (!appointment) {
@@ -459,6 +590,34 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
       );
       if (!consultation) {
         return operationError('invalid', 'El turno no tiene una consulta vinculada válida.');
+      }
+
+      if (hasSession) {
+        try {
+          await updateAppointmentRequest(appointment.id, { status: 'cancelled' });
+          const updatedAppointment: Appointment = {
+            ...appointment,
+            status: 'cancelled',
+            calendarSyncStatus: 'sync_pending',
+            reminderStatus: appointment.reminderStatus === 'scheduled'
+              ? 'cancelled'
+              : appointment.reminderStatus,
+          };
+          const updatedConsultation = { ...consultation, status: 'cancelled' as const };
+          const nextState: ConsultationState = {
+            appointments: appointments.map((item) =>
+              item.id === appointment.id ? updatedAppointment : item,
+            ),
+            consultations: consultations.map((item) =>
+              item.id === consultation.id ? updatedConsultation : item,
+            ),
+          };
+          currentState.current = nextState;
+          setState(nextState);
+          return { ok: true, appointment: updatedAppointment, consultation: updatedConsultation };
+        } catch (error) {
+          return operationError('invalid', getErrorMessage(error));
+        }
       }
 
       const updatedAppointment: Appointment = {
@@ -487,14 +646,14 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
         consultation: updatedConsultation,
       };
     },
-    [],
+    [hasSession],
   );
 
   const completeAppointment = useCallback(
-    (
+    async (
       appointmentId: string,
       notes: CompleteAppointmentInput,
-    ): AppointmentOperationResult => {
+    ): Promise<AppointmentOperationResult> => {
       const { appointments, consultations } = currentState.current;
       const appointment = appointments.find((item) => item.id === appointmentId);
       if (!appointment) {
@@ -510,6 +669,46 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
       );
       if (!consultation) {
         return operationError('invalid', 'El turno no tiene una consulta vinculada válida.');
+      }
+
+      if (hasSession) {
+        try {
+          const record = await updateAppointmentRequest(appointment.id, {
+            status: 'attended',
+            evolution: notes.evolution.trim(),
+            indications: notes.indications.trim(),
+            observations: notes.observations.trim(),
+          });
+          const updatedAppointment: Appointment = {
+            ...appointment,
+            status: 'attended',
+            calendarSyncStatus: 'sync_pending',
+            reminderStatus: appointment.reminderStatus === 'scheduled'
+              ? 'cancelled'
+              : appointment.reminderStatus,
+          };
+          const updatedConsultation: Consultation = {
+            ...consultation,
+            status: 'completed',
+            startsAt: record.startsAt,
+            evolution: notes.evolution.trim(),
+            indications: notes.indications.trim(),
+            observations: notes.observations.trim(),
+          };
+          const nextState: ConsultationState = {
+            appointments: appointments.map((item) =>
+              item.id === appointment.id ? updatedAppointment : item,
+            ),
+            consultations: consultations.map((item) =>
+              item.id === consultation.id ? updatedConsultation : item,
+            ),
+          };
+          currentState.current = nextState;
+          setState(nextState);
+          return { ok: true, appointment: updatedAppointment, consultation: updatedConsultation };
+        } catch (error) {
+          return operationError('invalid', getErrorMessage(error));
+        }
       }
 
       const updatedAppointment: Appointment = {
@@ -544,7 +743,7 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
         consultation: updatedConsultation,
       };
     },
-    [],
+    [hasSession],
   );
 
   const value = useMemo(

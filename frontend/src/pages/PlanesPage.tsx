@@ -15,6 +15,7 @@ import type {
   SavePlanTemplateInput,
 } from '../types/nutritionPlan';
 import styles from './PlanesPage.module.css';
+import { getErrorMessage } from '../utils/getErrorMessage';
 
 interface PlanDraft extends PlanContent {
   title: string;
@@ -486,6 +487,7 @@ export function PlanesPage() {
   const {
     plans,
     templates,
+    planLoadError,
     professionalProfile,
     savePlan,
     createTemplate,
@@ -509,6 +511,7 @@ export function PlanesPage() {
     profileRecommendations: '',
   });
   const [basePlanId, setBasePlanId] = useState<string | null>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [duplicateContent, setDuplicateContent] = useState<DuplicatePlanContent | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [templateComposerOpen, setTemplateComposerOpen] = useState(false);
@@ -550,6 +553,11 @@ export function PlanesPage() {
     const patient = patients.find((item) => item.id === patientId);
     setSelectedPatientId(patientId);
     setBasePlanId(null);
+    setSelectedTemplateId(
+      duplicateContent
+        ? null
+        : templates.find((item) => item.profileType === patient?.profileType)?.id ?? null,
+    );
     setPreviewPlan(null);
     setStatusMessage('');
     if (!patient) {
@@ -597,6 +605,7 @@ export function PlanesPage() {
       ...getPlanContent(template),
     });
     setBasePlanId(null);
+    setSelectedTemplateId(template.id);
     setDuplicateContent(null);
     setStatusMessage(`Plantilla "${template.name}" aplicada. Revisa y personaliza el plan.`);
   }
@@ -620,6 +629,7 @@ export function PlanesPage() {
     return {
       ...getPlanContent(draft),
       basePlanId,
+      templateId: selectedTemplateId,
       patientId: selectedPatient.id,
       profileType: selectedPatient.profileType,
       title: draft.title.trim(),
@@ -630,15 +640,19 @@ export function PlanesPage() {
     };
   }
 
-  function handleSavePlan(event: FormEvent<HTMLFormElement>) {
+  async function handleSavePlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = buildPlanInput();
     if (!input) return;
-    const savedPlan = savePlan(input);
-    setBasePlanId(savedPlan.id);
-    setStatusMessage(
-      `Plan guardado para ${savedPlan.patient.name} (versión ${savedPlan.version}).`,
-    );
+    try {
+      const savedPlan = await savePlan(input);
+      setBasePlanId(savedPlan.id);
+      setStatusMessage(
+        `Plan guardado para ${savedPlan.patient.name} (versión ${savedPlan.version}).`,
+      );
+    } catch (error) {
+      setStatusMessage(`No se pudo guardar el plan: ${getErrorMessage(error)}`);
+    }
   }
 
   function openPreview() {
@@ -665,6 +679,7 @@ export function PlanesPage() {
     setSelectedPatientId(patient.id);
     setDraft(createDraftFromPlan(plan));
     setBasePlanId(plan.id);
+    setSelectedTemplateId(plan.templateId ?? null);
     setDuplicateContent(null);
     setStatusMessage(`Versión ${plan.version} cargada para revisión. Al guardar se creará una nueva versión.`);
     document.getElementById('plan-editor-heading')?.scrollIntoView?.({ behavior: 'smooth' });
@@ -679,6 +694,7 @@ export function PlanesPage() {
       clinicalNotes: '',
     });
     setBasePlanId(null);
+    setSelectedTemplateId(null);
     setDuplicateContent({
       profileType: plan.profileType,
       title: plan.title,
@@ -693,6 +709,9 @@ export function PlanesPage() {
   function startNewPlan() {
     if (selectedPatient) {
       setDraft(createDraftFromPatient(selectedPatient, templates));
+      setSelectedTemplateId(
+        templates.find((item) => item.profileType === selectedPatient.profileType)?.id ?? null,
+      );
     }
     setBasePlanId(null);
     setDuplicateContent(null);
@@ -700,7 +719,7 @@ export function PlanesPage() {
     setStatusMessage('Borrador nuevo iniciado.');
   }
 
-  function handleSaveAsTemplate(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveAsTemplate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedPatient) {
       setStatusMessage('Selecciona un paciente para definir el perfil de la plantilla.');
@@ -708,41 +727,53 @@ export function PlanesPage() {
     }
     const input = buildPlanInput();
     if (!input) return;
-    createTemplate({
-      name: templateName.trim(),
-      description: templateDescription.trim(),
-      profileType: input.profileType,
-      title: input.title,
-      subtitle: input.subtitle,
-      ...getPlanContent(input),
-    });
-    setTemplateComposerOpen(false);
-    setTemplateName('');
-    setTemplateDescription('');
-    setStatusMessage('Plantilla creada sin datos personales ni notas clínicas del paciente.');
+    try {
+      await createTemplate({
+        name: templateName.trim(),
+        description: templateDescription.trim(),
+        profileType: input.profileType,
+        title: input.title,
+        subtitle: input.subtitle,
+        ...getPlanContent(input),
+      });
+      setTemplateComposerOpen(false);
+      setTemplateName('');
+      setTemplateDescription('');
+      setStatusMessage('Plantilla creada sin datos personales ni notas clínicas del paciente.');
+    } catch (error) {
+      setStatusMessage(`No se pudo crear la plantilla: ${getErrorMessage(error)}`);
+    }
   }
 
   function editTemplate(template: PlanTemplate) {
     setTemplateEditor({ id: template.id, draft: templateToInput(template) });
   }
 
-  function duplicateTemplate(template: PlanTemplate) {
+  async function duplicateTemplate(template: PlanTemplate) {
     const input = templateToInput(template);
-    createTemplate({ ...input, name: `Copia de ${template.name}` });
-    setStatusMessage(`Se creó una copia de la plantilla "${template.name}".`);
+    try {
+      await createTemplate({ ...input, name: `Copia de ${template.name}` });
+      setStatusMessage(`Se creó una copia de la plantilla "${template.name}".`);
+    } catch (error) {
+      setStatusMessage(`No se pudo duplicar la plantilla: ${getErrorMessage(error)}`);
+    }
   }
 
-  function handleTemplateEditorSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleTemplateEditorSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!templateEditor) return;
-    if (templateEditor.id) {
-      updateTemplate(templateEditor.id, templateEditor.draft);
-      setStatusMessage('Plantilla actualizada. Las versiones anteriores de planes no se modificaron.');
-    } else {
-      createTemplate(templateEditor.draft);
-      setStatusMessage('Plantilla guardada.');
+    try {
+      if (templateEditor.id) {
+        await updateTemplate(templateEditor.id, templateEditor.draft);
+        setStatusMessage('Plantilla actualizada. Las versiones anteriores de planes no se modificaron.');
+      } else {
+        await createTemplate(templateEditor.draft);
+        setStatusMessage('Plantilla guardada.');
+      }
+      setTemplateEditor(null);
+    } catch (error) {
+      setStatusMessage(`No se pudo guardar la plantilla: ${getErrorMessage(error)}`);
     }
-    setTemplateEditor(null);
   }
 
   function updateTemplateDraft(content: Partial<SavePlanTemplateInput>) {
@@ -779,6 +810,8 @@ export function PlanesPage() {
           Nuevo borrador
         </button>
       </header>
+
+      {planLoadError && <p role="alert">No se pudieron cargar los planes: {planLoadError}</p>}
 
       <details className={`${styles.panel} ${styles.professionalSettings}`}>
         <summary>Datos de profesional y firma</summary>
@@ -1067,10 +1100,14 @@ export function PlanesPage() {
                   <>
                     <button
                       className={styles.dangerButton}
-                      onClick={() => {
-                        deleteTemplate(template.id);
-                        setPendingDeleteTemplateId(null);
-                        setStatusMessage(`Plantilla "${template.name}" eliminada.`);
+                      onClick={async () => {
+                        try {
+                          await deleteTemplate(template.id);
+                          setPendingDeleteTemplateId(null);
+                          setStatusMessage(`Plantilla "${template.name}" eliminada.`);
+                        } catch (error) {
+                          setStatusMessage(`No se pudo eliminar la plantilla: ${getErrorMessage(error)}`);
+                        }
                       }}
                       type="button"
                     >

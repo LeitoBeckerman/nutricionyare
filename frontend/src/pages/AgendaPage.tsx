@@ -172,14 +172,14 @@ export function AgendaPage() {
     }));
   }
 
-  function handleCreateAppointment(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!newAppointment.reason.trim()) {
       setNewFeedback({ message: 'Ingresa el motivo del turno.', isError: true });
       return;
     }
 
-    const result = createAppointment({
+    const result = await createAppointment({
       patientId: newAppointment.patientId,
       startsAt: newAppointment.startsAt,
       durationMinutes: toDurationMinutes(newAppointment.durationHours),
@@ -250,13 +250,13 @@ export function AgendaPage() {
     }));
   }
 
-  function handleReschedule(
+  async function handleReschedule(
     event: FormEvent<HTMLFormElement>,
     appointment: Appointment,
   ) {
     event.preventDefault();
     const values = getEditValues(appointment);
-    const result = rescheduleAppointment({
+    const result = await rescheduleAppointment({
       appointmentId: appointment.id,
       startsAt: values.startsAt,
       durationMinutes: toDurationMinutes(values.durationHours),
@@ -277,8 +277,8 @@ export function AgendaPage() {
     });
   }
 
-  function handleCancel(appointment: Appointment) {
-    const result = cancelAppointment(appointment.id);
+  async function handleCancel(appointment: Appointment) {
+    const result = await cancelAppointment(appointment.id);
     setFeedback(
       appointment.id,
       result.ok ? 'Turno cancelado; el historial de consulta se conservó.' : result.message,
@@ -286,12 +286,12 @@ export function AgendaPage() {
     );
   }
 
-  function handleComplete(
+  async function handleComplete(
     event: FormEvent<HTMLFormElement>,
     appointment: Appointment,
   ) {
     event.preventDefault();
-    const result = completeAppointment(appointment.id, getNotesValues(appointment));
+    const result = await completeAppointment(appointment.id, getNotesValues(appointment));
     if (!result.ok) {
       setFeedback(appointment.id, result.message, true);
       return;
@@ -427,8 +427,7 @@ export function AgendaPage() {
           </div>
         </form>
         <p className={styles.emptyState}>
-          Los turnos guardados se cargan desde tu cuenta. Los nuevos turnos de esta pantalla aún
-          se conservan solo durante esta sesión.
+          Los turnos y sus consultas vinculadas se guardan en la base de datos de tu cuenta.
         </p>
       </section>
 
@@ -509,12 +508,6 @@ export function AgendaPage() {
                     </div>
 
                     {appointment.status === 'reserved' && (
-                      appointment.isDatabaseRecord ? (
-                        <p className={styles.emptyState}>
-                          Turno cargado desde la base de datos. La edición de turnos guardados
-                          todavía no está disponible en esta pantalla.
-                        </p>
-                      ) : (
                         <>
                         <form
                           className={styles.inlineForm}
@@ -622,7 +615,6 @@ export function AgendaPage() {
                           Cancelar turno
                         </button>
                         </>
-                      )
                     )}
 
                     {feedback && (

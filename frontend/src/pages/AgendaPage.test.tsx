@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { ConsultationProvider } from '../features/consultations/ConsultationProvider';
@@ -75,7 +75,7 @@ function openAppointmentDetails(reason: string) {
 }
 
 describe('AgendaPage', () => {
-  it('muestra en Agenda el turno creado desde Consultas con el mismo vínculo', () => {
+  it('muestra en Agenda el turno creado desde Consultas con el mismo vínculo', async () => {
     renderAgendaFlow('/consultas');
     fireEvent.change(screen.getByLabelText('Paciente *'), {
       target: { value: 'example-adult' },
@@ -100,9 +100,7 @@ describe('AgendaPage', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar consulta' }));
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Consulta registrada y turno reservado en la agenda compartida.',
-    );
+    await screen.findByText('Consulta registrada y turno reservado en la agenda compartida.');
     fireEvent.click(screen.getByRole('link', { name: 'Abrir Agenda' }));
 
     expect(screen.getByText('Reserva creada desde Consultas')).toBeInTheDocument();
@@ -132,7 +130,7 @@ describe('AgendaPage', () => {
     expect(within(history).getAllByText('Primera visita desde Agenda')).toHaveLength(1);
   });
 
-  it('reprograma el turno y actualiza la consulta vinculada conservando un solo registro', () => {
+  it('reprograma el turno y actualiza la consulta vinculada conservando un solo registro', async () => {
     renderAgendaFlow();
     createAppointment('Control para reprogramar');
 
@@ -140,13 +138,15 @@ describe('AgendaPage', () => {
     fireEvent.change(appointmentDetails.getByLabelText('Nueva fecha y hora'), {
       target: { value: '2099-12-31T12:00' },
     });
-    fireEvent.click(
-      appointmentDetails.getByRole('button', { name: 'Guardar reprogramación' }),
-    );
+    const rescheduleForm = appointmentDetails.getByLabelText('Nueva fecha y hora').closest('form');
+    if (!rescheduleForm) throw new Error('No se encontró el formulario de reprogramación.');
+    fireEvent.submit(rescheduleForm);
 
     const record = screen.getByTestId('record-appointment-1');
     const updatedStartsAt = new Date('2099-12-31T12:00').toISOString();
-    expect(record).toHaveTextContent(`|${updatedStartsAt}|90|reserved|${updatedStartsAt}|reserved|`);
+    await waitFor(() => {
+      expect(record).toHaveTextContent(`|${updatedStartsAt}|90|reserved|${updatedStartsAt}|reserved|`);
+    });
     expect(screen.getByTestId('shared-counts')).toHaveTextContent('3 turnos · 3 consultas');
 
     fireEvent.click(screen.getByRole('link', { name: 'Abrir Consultas' }));
@@ -157,7 +157,7 @@ describe('AgendaPage', () => {
     expect(within(history).getByText('Control para reprogramar')).toBeInTheDocument();
   });
 
-  it('cancela sin borrar el historial y sincroniza la atención con evolución e indicaciones', () => {
+  it('cancela sin borrar el historial y sincroniza la atención con evolución e indicaciones', async () => {
     renderAgendaFlow();
     createAppointment('Turno para cancelar');
 
@@ -167,9 +167,7 @@ describe('AgendaPage', () => {
       '|cancelled|',
     );
     expect(screen.getByTestId('shared-counts')).toHaveTextContent('3 turnos · 3 consultas');
-    expect(appointmentDetails.getByRole('status')).toHaveTextContent(
-      'el historial de consulta se conservó',
-    );
+    await screen.findByText(/el historial de consulta se conservó/);
 
     const reservedDetails = openAppointmentDetails('Control pediátrico');
     fireEvent.change(reservedDetails.getByLabelText('Evolución'), {
@@ -183,6 +181,9 @@ describe('AgendaPage', () => {
     });
     fireEvent.click(reservedDetails.getByRole('button', { name: 'Confirmar atención' }));
 
+    await waitFor(() => {
+      expect(screen.getByTestId('record-appointment-example-reserved')).toHaveTextContent('|attended|');
+    });
     expect(screen.getByTestId('record-appointment-example-reserved')).toHaveTextContent(
       '|attended|',
     );

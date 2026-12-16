@@ -19,6 +19,11 @@ model Profesional {
   updatedAt           DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
   pacientes           Paciente[]
   turnos              Agenda[]
+  consultas           Consulta[]
+  plantillasPlanes    PlantillaPlan[]
+  planesAlimentarios  PlanAlimentario[]
+  antecedentes        AntecedentePaciente[]
+  mediciones          Medicion[]
 
   @@map("profesionales")
 }
@@ -40,6 +45,10 @@ model Paciente {
   updatedAt      DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
   profesional    Profesional @relation(fields: [profesionalId], references: [id], map: "fk_pacientes_profesional")
   turnos         Agenda[]
+  consultas      Consulta[]
+  planes         PlanAlimentario[]
+  antecedentes   AntecedentePaciente[]
+  mediciones     Medicion[]
 
   @@index([profesionalId], map: "idx_pacientes_profesional_id")
   @@index([apellido, nombre], map: "idx_pacientes_apellido_nombre")
@@ -60,10 +69,158 @@ model Agenda {
   updatedAt       DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
   profesional     Profesional @relation(fields: [profesionalId], references: [id], map: "fk_agenda_profesional")
   paciente        Paciente    @relation(fields: [pacienteId], references: [id], map: "fk_agenda_paciente")
+  consulta        Consulta?
 
   @@index([profesionalId], map: "idx_agenda_profesional_id")
   @@index([pacienteId], map: "idx_agenda_paciente_id")
   @@index([fechaHoraInicio], map: "idx_agenda_fecha_hora_inicio")
   @@index([profesionalId, fechaHoraInicio], map: "idx_agenda_profesional_inicio")
   @@map("agenda")
+}
+
+model Consulta {
+  id              BigInt     @id @default(autoincrement())
+  profesionalId   BigInt     @map("profesional_id")
+  pacienteId      BigInt     @map("paciente_id")
+  agendaId        BigInt?    @unique(map: "uq_consultas_agenda") @map("agenda_id")
+  fechaConsulta   DateTime   @map("fecha_consulta") @db.Timestamptz(6)
+  motivoConsulta  String?    @map("motivo_consulta")
+  evaluacion      String?
+  diagnostico     String?
+  indicaciones    String?
+  observaciones   String?
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  profesional     Profesional @relation(fields: [profesionalId], references: [id], map: "fk_consultas_profesional")
+  paciente        Paciente    @relation(fields: [pacienteId], references: [id], map: "fk_consultas_paciente")
+  agenda          Agenda?     @relation(fields: [agendaId], references: [id], map: "fk_consultas_agenda")
+  planes          PlanAlimentario[]
+  mediciones      Medicion[]
+
+  @@index([profesionalId], map: "idx_consultas_profesional_id")
+  @@index([pacienteId], map: "idx_consultas_paciente_id")
+  @@index([fechaConsulta], map: "idx_consultas_fecha_consulta")
+  @@map("consultas")
+}
+
+model PlantillaPlan {
+  id             BigInt             @id @default(autoincrement())
+  profesionalId  BigInt             @map("profesional_id")
+  nombre         String             @db.VarChar(150)
+  descripcion    String?
+  objetivo       String?
+  metadatos      Json               @default("{}") @db.JsonB
+  activa         Boolean            @default(true)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  profesional    Profesional        @relation(fields: [profesionalId], references: [id], map: "fk_plantillas_planes_profesional")
+  detalles       PlantillaDetalle[]
+  planes         PlanAlimentario[]
+
+  @@index([profesionalId], map: "idx_plantillas_planes_profesional_id")
+  @@map("plantillas_planes")
+}
+
+model PlantillaDetalle {
+  id           BigInt        @id @default(autoincrement())
+  plantillaId  BigInt        @map("plantilla_id")
+  tipoComida   String        @map("tipo_comida") @db.VarChar(50)
+  horario      DateTime?     @db.Time(6)
+  descripcion  String?
+  alimentos    Json?
+  indicaciones String?
+  orden        Int
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  plantilla    PlantillaPlan @relation(fields: [plantillaId], references: [id], onDelete: Cascade, map: "fk_plantilla_detalles_plantilla")
+
+  @@index([plantillaId], map: "idx_plantilla_detalles_plantilla_id")
+  @@map("plantilla_detalles")
+}
+
+model PlanAlimentario {
+  id             BigInt            @id @default(autoincrement())
+  profesionalId  BigInt            @map("profesional_id")
+  pacienteId     BigInt            @map("paciente_id")
+  consultaId     BigInt?           @map("consulta_id")
+  plantillaId    BigInt?           @map("plantilla_id")
+  nombre         String            @db.VarChar(150)
+  fechaInicio    DateTime?         @map("fecha_inicio") @db.Date
+  fechaFin       DateTime?         @map("fecha_fin") @db.Date
+  objetivo       String?
+  observaciones  String?
+  metadatos      Json               @default("{}") @db.JsonB
+  estado         String            @db.VarChar(20)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  profesional    Profesional      @relation(fields: [profesionalId], references: [id], map: "fk_planes_profesional")
+  paciente       Paciente         @relation(fields: [pacienteId], references: [id], map: "fk_planes_paciente")
+  consulta       Consulta?        @relation(fields: [consultaId], references: [id], map: "fk_planes_consulta")
+  plantilla      PlantillaPlan?   @relation(fields: [plantillaId], references: [id], map: "fk_planes_plantilla")
+  detalles       PlanDetalle[]
+
+  @@index([profesionalId], map: "idx_planes_profesional_id")
+  @@index([pacienteId], map: "idx_planes_paciente_id")
+  @@index([consultaId], map: "idx_planes_consulta_id")
+  @@index([plantillaId], map: "idx_planes_plantilla_id")
+  @@map("planes_alimentarios")
+}
+
+model PlanDetalle {
+  id           BigInt          @id @default(autoincrement())
+  planId       BigInt          @map("plan_id")
+  tipoComida   String          @map("tipo_comida") @db.VarChar(50)
+  horario      DateTime?       @db.Time(6)
+  descripcion  String?
+  alimentos    Json?
+  indicaciones String?
+  orden        Int
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  plan         PlanAlimentario @relation(fields: [planId], references: [id], onDelete: Cascade, map: "fk_plan_detalles_plan")
+
+  @@index([planId], map: "idx_plan_detalles_plan_id")
+  @@map("plan_detalles")
+}
+
+model AntecedentePaciente {
+  id             BigInt     @id @default(autoincrement())
+  pacienteId     BigInt     @map("paciente_id")
+  profesionalId  BigInt     @map("profesional_id")
+  tipo           String     @db.VarChar(50)
+  descripcion    String
+  fechaRegistro  DateTime   @map("fecha_registro") @db.Date
+  observaciones  String?
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  paciente       Paciente   @relation(fields: [pacienteId], references: [id], map: "fk_antecedentes_paciente")
+  profesional    Profesional @relation(fields: [profesionalId], references: [id], map: "fk_antecedentes_profesional")
+
+  @@index([pacienteId], map: "idx_antecedentes_paciente_id")
+  @@index([profesionalId], map: "idx_antecedentes_profesional_id")
+  @@map("antecedentes_paciente")
+}
+
+model Medicion {
+  id                     BigInt      @id @default(autoincrement())
+  pacienteId             BigInt      @map("paciente_id")
+  profesionalId          BigInt      @map("profesional_id")
+  consultaId             BigInt?     @map("consulta_id")
+  fechaMedicion          DateTime    @map("fecha_medicion") @db.Timestamptz(6)
+  peso                   Decimal?    @db.Decimal(6, 2)
+  altura                 Decimal?    @db.Decimal(5, 2)
+  imc                    Decimal?    @db.Decimal(5, 2)
+  circunferenciaCintura  Decimal?    @map("circunferencia_cintura") @db.Decimal(6, 2)
+  otrasMedidas           Json?       @map("otras_medidas")
+  observaciones          String?
+  createdAt              DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  paciente               Paciente    @relation(fields: [pacienteId], references: [id], map: "fk_mediciones_paciente")
+  profesional            Profesional @relation(fields: [profesionalId], references: [id], map: "fk_mediciones_profesional")
+  consulta               Consulta?   @relation(fields: [consultaId], references: [id], map: "fk_mediciones_consulta")
+
+  @@index([pacienteId], map: "idx_mediciones_paciente_id")
+  @@index([profesionalId], map: "idx_mediciones_profesional_id")
+  @@index([consultaId], map: "idx_mediciones_consulta_id")
+  @@index([fechaMedicion], map: "idx_mediciones_fecha_medicion")
+  @@map("mediciones")
 }

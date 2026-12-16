@@ -44,6 +44,7 @@ export interface NutritionPlan extends PlanContent {
   planGroupId: string;
   version: number;
   patientId: string;
+  templateId?: string | null;
   profileType: NutritionPlanProfile;
   title: string;
   subtitle: string;
@@ -67,6 +68,7 @@ export interface PlanTemplate extends PlanContent {
 
 export interface SaveNutritionPlanInput extends PlanContent {
   basePlanId: string | null;
+  templateId?: string | null;
   patientId: string;
   profileType: NutritionPlanProfile;
   title: string;

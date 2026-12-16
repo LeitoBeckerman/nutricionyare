@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
   MealMoment,
@@ -9,6 +9,15 @@ import type {
   SavePlanTemplateInput,
 } from '../../types/nutritionPlan';
 import { PlanContext } from './PlanContext';
+import {
+  createPlanTemplateRecord,
+  deletePlanTemplateRecord,
+  getPlanRecords,
+  getPlanTemplateRecords,
+  savePlanRecord,
+  updatePlanTemplateRecord,
+} from './planService';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 
 const pediatricMeals: MealMoment[] = [
   {
@@ -183,8 +192,12 @@ interface PlanProviderProps {
 }
 
 export function PlanProvider({ children }: PlanProviderProps) {
+  const hasSession = Boolean(window.sessionStorage.getItem('nutriquenta_session'));
   const [plans, setPlans] = useState<NutritionPlan[]>([]);
-  const [templates, setTemplates] = useState<PlanTemplate[]>(createInitialTemplates);
+  const [templates, setTemplates] = useState<PlanTemplate[]>(() =>
+    hasSession ? [] : createInitialTemplates(),
+  );
+  const [planLoadError, setPlanLoadError] = useState('');
   const [professionalProfile, setProfessionalProfile] =
     useState<ProfessionalProfile>(defaultProfessional);
   const plansRef = useRef(plans);
@@ -192,7 +205,35 @@ export function PlanProvider({ children }: PlanProviderProps) {
   const nextPlanId = useRef(1);
   const nextTemplateId = useRef(1);
 
-  const savePlan = useCallback((input: SaveNutritionPlanInput): NutritionPlan => {
+  useEffect(() => {
+    if (!hasSession) return;
+    let isMounted = true;
+    Promise.all([getPlanRecords(), getPlanTemplateRecords()])
+      .then(([savedPlans, savedTemplates]) => {
+        if (!isMounted) return;
+        plansRef.current = savedPlans;
+        templatesRef.current = savedTemplates;
+        setPlans(savedPlans);
+        setTemplates(savedTemplates);
+        setPlanLoadError('');
+      })
+      .catch((error: unknown) => {
+        if (isMounted) setPlanLoadError(getErrorMessage(error));
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [hasSession]);
+
+  const savePlan = useCallback(async (input: SaveNutritionPlanInput): Promise<NutritionPlan> => {
+    if (hasSession) {
+      const savedPlan = await savePlanRecord(input);
+      const updatedPlans = [savedPlan, ...plansRef.current];
+      plansRef.current = updatedPlans;
+      setPlans(updatedPlans);
+      setPlanLoadError('');
+      return savedPlan;
+    }
     const currentPlans = plansRef.current;
     const basePlan = input.basePlanId
       ? currentPlans.find((plan) => plan.id === input.basePlanId)
@@ -217,9 +258,17 @@ export function PlanProvider({ children }: PlanProviderProps) {
     plansRef.current = updatedPlans;
     setPlans(updatedPlans);
     return plan;
-  }, []);
+  }, [hasSession]);
 
-  const createTemplate = useCallback((input: SavePlanTemplateInput): PlanTemplate => {
+  const createTemplate = useCallback(async (input: SavePlanTemplateInput): Promise<PlanTemplate> => {
+    if (hasSession) {
+      const template = await createPlanTemplateRecord(input);
+      const updatedTemplates = [template, ...templatesRef.current];
+      templatesRef.current = updatedTemplates;
+      setTemplates(updatedTemplates);
+      setPlanLoadError('');
+      return template;
+    }
     const timestamp = new Date().toISOString();
     const template: PlanTemplate = {
       ...input,
@@ -232,9 +281,19 @@ export function PlanProvider({ children }: PlanProviderProps) {
     templatesRef.current = updatedTemplates;
     setTemplates(updatedTemplates);
     return template;
-  }, []);
+  }, [hasSession]);
 
-  const updateTemplate = useCallback((id: string, input: SavePlanTemplateInput) => {
+  const updateTemplate = useCallback(async (id: string, input: SavePlanTemplateInput) => {
+    if (hasSession) {
+      const savedTemplate = await updatePlanTemplateRecord(id, input);
+      const updatedTemplates = templatesRef.current.map((template) =>
+        template.id === id ? savedTemplate : template,
+      );
+      templatesRef.current = updatedTemplates;
+      setTemplates(updatedTemplates);
+      setPlanLoadError('');
+      return;
+    }
     const updatedTemplates = templatesRef.current.map((template) =>
       template.id === id
         ? { ...template, ...input, updatedAt: new Date().toISOString() }
@@ -242,13 +301,14 @@ export function PlanProvider({ children }: PlanProviderProps) {
     );
     templatesRef.current = updatedTemplates;
     setTemplates(updatedTemplates);
-  }, []);
+  }, [hasSession]);
 
-  const deleteTemplate = useCallback((id: string) => {
+  const deleteTemplate = useCallback(async (id: string) => {
+    if (hasSession) await deletePlanTemplateRecord(id);
     const updatedTemplates = templatesRef.current.filter((template) => template.id !== id);
     templatesRef.current = updatedTemplates;
     setTemplates(updatedTemplates);
-  }, []);
+  }, [hasSession]);
 
   const updateProfessionalProfile = useCallback((profile: ProfessionalProfile) => {
     setProfessionalProfile(profile);
@@ -258,6 +318,7 @@ export function PlanProvider({ children }: PlanProviderProps) {
     () => ({
       plans,
       templates,
+      planLoadError,
       professionalProfile,
       savePlan,
       createTemplate,
@@ -268,6 +329,7 @@ export function PlanProvider({ children }: PlanProviderProps) {
     [
       plans,
       templates,
+      planLoadError,
       professionalProfile,
       savePlan,
       createTemplate,

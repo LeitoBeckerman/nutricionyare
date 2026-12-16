@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS plantillas_planes (
     nombre         VARCHAR(150) NOT NULL,
     descripcion    TEXT,
     objetivo       TEXT,
+    metadatos      JSONB        NOT NULL DEFAULT '{}'::JSONB,
     activa         BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -153,6 +154,7 @@ CREATE TABLE IF NOT EXISTS planes_alimentarios (
     fecha_fin      DATE,
     objetivo       TEXT,
     observaciones  TEXT,
+    metadatos      JSONB        NOT NULL DEFAULT '{}'::JSONB,
     estado         VARCHAR(20)  NOT NULL,
     created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -230,6 +232,13 @@ CREATE TABLE IF NOT EXISTS mediciones (
     CONSTRAINT fk_mediciones_consulta
         FOREIGN KEY (consulta_id) REFERENCES consultas (id)
 );
+
+-- Asegura las columnas nuevas también cuando las tablas ya existían.
+ALTER TABLE plantillas_planes
+    ADD COLUMN IF NOT EXISTS metadatos JSONB NOT NULL DEFAULT '{}'::JSONB;
+
+ALTER TABLE planes_alimentarios
+    ADD COLUMN IF NOT EXISTS metadatos JSONB NOT NULL DEFAULT '{}'::JSONB;
 
 -- =============================================================================
 -- Índices

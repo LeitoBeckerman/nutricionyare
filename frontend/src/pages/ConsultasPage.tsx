@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { usePatients } from '../features/patients/usePatients';
 import { useConsultations } from '../features/consultations/useConsultations';
+import { ClinicalRecordsPanel } from '../features/health/ClinicalRecordsPanel';
 import type { ConsultationStatus } from '../types/consultation';
 import styles from './ConsultasPage.module.css';
 
@@ -145,7 +146,7 @@ export function ConsultasPage() {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedPatient) {
       setFeedback('Selecciona un paciente antes de guardar la consulta.');
@@ -166,7 +167,7 @@ export function ConsultasPage() {
       return;
     }
 
-    const result = createConsultation({
+    const result = await createConsultation({
       patientId: selectedPatient.id,
       startsAt: form.startsAt,
       durationMinutes: Number(form.durationMinutes),
@@ -187,7 +188,9 @@ export function ConsultasPage() {
     setForm(emptyForm());
     setFeedback(
       result.appointment
-        ? 'Consulta registrada y turno reservado en la agenda compartida.'
+        ? result.appointment.status === 'reserved'
+          ? 'Consulta registrada y turno reservado en la agenda compartida.'
+          : 'Consulta registrada también en la agenda.'
         : 'Consulta registrada en el historial del paciente.',
     );
     setFeedbackIsError(false);
@@ -271,6 +274,8 @@ export function ConsultasPage() {
           <p className={styles.selectionHint}>Selecciona un perfil para ver su contexto y su historial.</p>
         )}
       </section>
+
+      <ClinicalRecordsPanel patientId={selectedPatient?.id ?? null} />
 
       <div className={styles.contentGrid}>
         <section aria-label="Historial de consultas" className={styles.historyPanel}>

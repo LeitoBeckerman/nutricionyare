@@ -10,11 +10,12 @@ import type {
 export interface PlanContextValue {
   plans: NutritionPlan[];
   templates: PlanTemplate[];
+  planLoadError: string;
   professionalProfile: ProfessionalProfile;
-  savePlan: (input: SaveNutritionPlanInput) => NutritionPlan;
-  createTemplate: (input: SavePlanTemplateInput) => PlanTemplate;
-  updateTemplate: (id: string, input: SavePlanTemplateInput) => void;
-  deleteTemplate: (id: string) => void;
+  savePlan: (input: SaveNutritionPlanInput) => Promise<NutritionPlan>;
+  createTemplate: (input: SavePlanTemplateInput) => Promise<PlanTemplate>;
+  updateTemplate: (id: string, input: SavePlanTemplateInput) => Promise<void>;
+  deleteTemplate: (id: string) => Promise<void>;
   updateProfessionalProfile: (profile: ProfessionalProfile) => void;
 }
 
