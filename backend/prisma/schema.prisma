@@ -6,3 +6,41 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+model Profesional {
+  id                  BigInt     @id @default(autoincrement())
+  nombre              String     @db.VarChar(100)
+  apellido            String     @db.VarChar(100)
+  email               String     @unique(map: "uq_profesionales_email") @db.VarChar(150)
+  passwordHash        String     @map("password_hash") @db.VarChar(255)
+  matriculaProfesional String?   @unique(map: "uq_profesionales_matricula") @map("matricula_profesional") @db.VarChar(50)
+  activo              Boolean    @default(true)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  pacientes           Paciente[]
+
+  @@map("profesionales")
+}
+
+model Paciente {
+  id             BigInt      @id @default(autoincrement())
+  profesionalId  BigInt      @map("profesional_id")
+  nombre         String      @db.VarChar(100)
+  apellido       String      @db.VarChar(100)
+  dni            String?     @db.VarChar(20)
+  fechaNacimiento DateTime?  @map("fecha_nacimiento") @db.Date
+  sexo           String?     @db.VarChar(30)
+  email          String?     @db.VarChar(150)
+  telefono       String?     @db.VarChar(30)
+  direccion      String?
+  observaciones  String?
+  activo         Boolean     @default(true)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  profesional    Profesional @relation(fields: [profesionalId], references: [id], map: "fk_pacientes_profesional")
+
+  @@index([profesionalId], map: "idx_pacientes_profesional_id")
+  @@index([apellido, nombre], map: "idx_pacientes_apellido_nombre")
+  @@index([dni], map: "idx_pacientes_dni")
+  @@map("pacientes")
+}

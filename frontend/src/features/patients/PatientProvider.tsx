@@ -1,7 +1,14 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { PatientContext } from './PatientContext';
-import type { Patient, PatientInput } from './PatientContext';
+import type { Patient, PatientInput, PatientRecordInput } from './PatientContext';
+import {
+  createPatientRecord as createPatientRecordRequest,
+  getPatientRecords,
+  updatePatientRecord as updatePatientRecordRequest,
+} from './patientService';
+import type { PatientRecord } from './patientService';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 
 const initialPatients: Patient[] = [
   {
@@ -35,13 +42,86 @@ function addPatientId(patient: PatientInput, id: string): Patient {
   return { ...patient, id };
 }
 
+function recordToPatient(record: PatientRecord): Patient {
+  const ageMonths = record.dateOfBirth
+    ? Math.max(
+        0,
+        (new Date().getFullYear() - new Date(record.dateOfBirth).getFullYear()) * 12
+          + new Date().getMonth()
+          - new Date(record.dateOfBirth).getMonth(),
+      )
+    : null;
+  const common = {
+    id: record.id,
+    name: `${record.name} ${record.surname}`.trim(),
+    surname: record.surname,
+    dni: record.dni ?? '',
+    dateOfBirth: record.dateOfBirth ?? '',
+    sex: record.sex ?? '',
+    email: record.email ?? '',
+    phone: record.phone ?? '',
+    address: record.address ?? '',
+    observations: record.observations ?? '',
+    isDatabaseRecord: true,
+  };
+
+  if (ageMonths !== null && ageMonths < 216) {
+    return {
+      ...common,
+      profileType: 'pediatric',
+      ageMonths,
+      heightCm: 0,
+      weightKg: 0,
+      feeding: '',
+      safetyGuidance: '',
+    };
+  }
+  return {
+    ...common,
+    profileType: 'adult',
+    heightCm: 0,
+    weightKg: 0,
+    bmi: 0,
+    bodyFatPercent: null,
+    labAnalysis: '',
+    dietEvolution: '',
+    pathologies: '',
+    sportsNutrition: '',
+  };
+}
+
 interface PatientProviderProps {
   children: ReactNode;
 }
 
 export function PatientProvider({ children }: PatientProviderProps) {
   const [patients, setPatients] = useState<Patient[]>(initialPatients);
+  const [isLoadingPatients, setIsLoadingPatients] = useState(true);
+  const [patientLoadError, setPatientLoadError] = useState('');
   const nextId = useRef(1);
+
+  useEffect(() => {
+    let isMounted = true;
+    getPatientRecords()
+      .then((records) => {
+        if (isMounted) {
+          setPatients((currentPatients) => [
+            ...records.map(recordToPatient),
+            ...currentPatients.filter((patient) => !patient.isDatabaseRecord),
+          ]);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) setPatientLoadError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingPatients(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const addPatient = useCallback((patient: PatientInput): Patient => {
     const newPatient = addPatientId(patient, `patient-${nextId.current}`);
@@ -58,9 +138,56 @@ export function PatientProvider({ children }: PatientProviderProps) {
     );
   }, []);
 
+  const createPatientRecord = useCallback(async (patient: PatientRecordInput) => {
+    try {
+      const savedPatient = recordToPatient(await createPatientRecordRequest(patient));
+      setPatients((currentPatients) => [savedPatient, ...currentPatients]);
+      setPatientLoadError('');
+      return savedPatient;
+    } catch (error) {
+      setPatientLoadError(getErrorMessage(error));
+      throw error;
+    }
+  }, []);
+
+  const updatePatientRecord = useCallback(
+    async (id: string, patient: PatientRecordInput) => {
+      try {
+        const savedPatient = recordToPatient(await updatePatientRecordRequest(id, patient));
+        setPatients((currentPatients) =>
+          currentPatients.map((currentPatient) =>
+            currentPatient.id === id ? savedPatient : currentPatient,
+          ),
+        );
+        setPatientLoadError('');
+        return savedPatient;
+      } catch (error) {
+        setPatientLoadError(getErrorMessage(error));
+        throw error;
+      }
+    },
+    [],
+  );
+
   const value = useMemo(
-    () => ({ patients, addPatient, updatePatient }),
-    [patients, addPatient, updatePatient],
+    () => ({
+      patients,
+      isLoadingPatients,
+      patientLoadError,
+      addPatient,
+      updatePatient,
+      createPatientRecord,
+      updatePatientRecord,
+    }),
+    [
+      patients,
+      isLoadingPatients,
+      patientLoadError,
+      addPatient,
+      updatePatient,
+      createPatientRecord,
+      updatePatientRecord,
+    ],
   );
 
   return <PatientContext.Provider value={value}>{children}</PatientContext.Provider>;

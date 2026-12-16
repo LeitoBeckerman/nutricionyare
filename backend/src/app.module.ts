@@ -22,6 +22,7 @@ const environment = process.env.NODE_ENV ?? 'development';
         PORT: Joi.number().port().default(3000),
         FRONTEND_URL: Joi.string().uri().default('http://localhost:5173'),
         DATABASE_URL: Joi.string().optional(),
+        DEFAULT_PROFESSIONAL_ID: Joi.number().integer().positive().optional(),
       }),
     }),
     AuthModule,

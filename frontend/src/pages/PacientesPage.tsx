@@ -4,74 +4,68 @@ import { Link } from 'react-router-dom';
 import type {
   Patient,
   PatientInput,
-  PatientProfileType,
+  PatientRecordInput,
 } from '../features/patients/PatientContext';
 import { usePatients } from '../features/patients/usePatients';
+import { getErrorMessage } from '../utils/getErrorMessage';
 import styles from './PacientesPage.module.css';
 
-interface PatientFormValues {
-  name: string;
-  profileType: PatientProfileType;
-  ageMonths: string;
-  heightCm: string;
-  weightKg: string;
-  feeding: string;
-  safetyGuidance: string;
-  observations: string;
-  bodyFatPercent: string;
-  labAnalysis: string;
-  dietEvolution: string;
-  pathologies: string;
-  sportsNutrition: string;
-}
+interface PatientFormValues extends PatientRecordInput {}
 
-function emptyForm(profileType: PatientProfileType = 'pediatric'): PatientFormValues {
+function emptyForm(): PatientFormValues {
   return {
     name: '',
-    profileType,
-    ageMonths: '',
-    heightCm: '',
-    weightKg: '',
-    feeding: '',
-    safetyGuidance: '',
+    surname: '',
+    dni: '',
+    dateOfBirth: '',
+    sex: '',
+    email: '',
+    phone: '',
+    address: '',
     observations: '',
-    bodyFatPercent: '',
-    labAnalysis: '',
-    dietEvolution: '',
-    pathologies: '',
-    sportsNutrition: '',
   };
 }
 
 function patientToForm(patient: Patient): PatientFormValues {
-  const form = emptyForm(patient.profileType);
-  if (patient.profileType === 'pediatric') {
-    return {
-      ...form,
-      name: patient.name,
-      ageMonths: String(patient.ageMonths),
-      heightCm: String(patient.heightCm),
-      weightKg: String(patient.weightKg),
-      feeding: patient.feeding,
-      safetyGuidance: patient.safetyGuidance,
-      observations: patient.observations,
-    };
-  }
+  const [firstName = patient.name, ...surnameParts] = patient.name.split(' ');
   return {
-    ...form,
-    name: patient.name,
-    heightCm: String(patient.heightCm),
-    weightKg: String(patient.weightKg),
-    bodyFatPercent: patient.bodyFatPercent === null ? '' : String(patient.bodyFatPercent),
-    labAnalysis: patient.labAnalysis,
-    dietEvolution: patient.dietEvolution,
-    pathologies: patient.pathologies,
-    sportsNutrition: patient.sportsNutrition,
+    name: firstName,
+    surname: patient.surname ?? surnameParts.join(' '),
+    dni: patient.dni ?? '',
+    dateOfBirth: patient.dateOfBirth ?? '',
+    sex: patient.sex ?? '',
+    email: patient.email ?? '',
+    phone: patient.phone ?? '',
+    address: patient.address ?? '',
     observations: patient.observations,
   };
 }
 
+function updateExamplePatient(
+  patient: Patient,
+  values: PatientFormValues,
+): PatientInput {
+  const updatedFields = {
+    name: `${values.name.trim()} ${values.surname.trim()}`.trim(),
+    surname: values.surname.trim(),
+    dni: values.dni.trim(),
+    dateOfBirth: values.dateOfBirth,
+    sex: values.sex,
+    email: values.email.trim(),
+    phone: values.phone.trim(),
+    address: values.address.trim(),
+    observations: values.observations.trim(),
+  };
+  if (patient.profileType === 'pediatric') {
+    return { ...patient, ...updatedFields };
+  }
+  return { ...patient, ...updatedFields };
+}
+
 function getPatientDescription(patient: Patient): string {
+  if (patient.isDatabaseRecord) {
+    return [patient.email, patient.phone].filter(Boolean).join(' · ') || 'Sin contacto registrado';
+  }
   if (patient.profileType === 'pediatric') {
     return `${patient.ageMonths} meses · ${patient.weightKg} kg`;
   }
@@ -79,19 +73,21 @@ function getPatientDescription(patient: Patient): string {
 }
 
 export function PacientesPage() {
-  const { patients, addPatient, updatePatient } = usePatients();
+  const {
+    patients,
+    isLoadingPatients,
+    patientLoadError,
+    createPatientRecord,
+    updatePatientRecord,
+    updatePatient,
+  } = usePatients();
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [form, setForm] = useState<PatientFormValues>(() => emptyForm());
   const [saveMessage, setSaveMessage] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const selectedPatient = patients.find((patient) => patient.id === selectedPatientId);
-  const adultHeightM = Number(form.heightCm) / 100;
-  const calculatedBmi = form.profileType === 'adult'
-    && Number(form.weightKg) > 0
-    && adultHeightM > 0
-    ? (Number(form.weightKg) / (adultHeightM * adultHeightM)).toFixed(1)
-    : '—';
 
-  function updateField(field: Exclude<keyof PatientFormValues, 'profileType'>, value: string) {
+  function updateField(field: keyof PatientFormValues, value: string) {
     setForm((currentForm) => ({ ...currentForm, [field]: value }));
     setSaveMessage('');
   }
@@ -104,61 +100,47 @@ export function PacientesPage() {
 
   function startNewPatient() {
     setSelectedPatientId(null);
-    setForm(emptyForm(form.profileType));
+    setForm(emptyForm());
     setSaveMessage('');
   }
 
-  function changeProfileType(profileType: PatientProfileType) {
-    setForm((currentForm) => ({ ...emptyForm(profileType), name: currentForm.name }));
-    setSaveMessage('');
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const name = form.name.trim();
-    if (!name) {
-      setSaveMessage('Ingresa un nombre o identificador para el paciente.');
-      return;
-    }
+    setIsSaving(true);
+    setSaveMessage('');
+    const patientRecord: PatientRecordInput = {
+      ...form,
+      name: form.name.trim(),
+      surname: form.surname.trim(),
+      dni: form.dni.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
+      observations: form.observations.trim(),
+    };
 
-    let patientInput: PatientInput;
-
-    if (form.profileType === 'pediatric') {
-      patientInput = {
-        name,
-        profileType: 'pediatric',
-        ageMonths: Number(form.ageMonths),
-        heightCm: Number(form.heightCm),
-        weightKg: Number(form.weightKg),
-        feeding: form.feeding,
-        safetyGuidance: form.safetyGuidance.trim(),
-        observations: form.observations.trim(),
-      };
-    } else {
-      const heightCm = Number(form.heightCm);
-      const weightKg = Number(form.weightKg);
-      patientInput = {
-        name,
-        profileType: 'adult',
-        weightKg,
-        heightCm,
-        bmi: weightKg / ((heightCm / 100) ** 2),
-        bodyFatPercent: form.bodyFatPercent === '' ? null : Number(form.bodyFatPercent),
-        labAnalysis: form.labAnalysis.trim(),
-        dietEvolution: form.dietEvolution.trim(),
-        pathologies: form.pathologies.trim(),
-        sportsNutrition: form.sportsNutrition.trim(),
-        observations: form.observations.trim(),
-      };
-    }
-
-    if (selectedPatientId) {
-      updatePatient(selectedPatientId, patientInput);
-      setSaveMessage('Los cambios del perfil quedaron actualizados en esta sesión.');
-    } else {
-      const patient = addPatient(patientInput);
-      setSelectedPatientId(patient.id);
-      setSaveMessage('Paciente agregado al listado de esta sesión.');
+    try {
+      if (selectedPatient?.isDatabaseRecord) {
+        const savedPatient = await updatePatientRecord(selectedPatient.id, patientRecord);
+        setSelectedPatientId(savedPatient.id);
+        setForm(patientToForm(savedPatient));
+        setSaveMessage('Los cambios se guardaron en la base de datos.');
+      } else if (selectedPatient) {
+        updatePatient(
+          selectedPatient.id,
+          updateExamplePatient(selectedPatient, patientRecord),
+        );
+        setSaveMessage('Perfil de ejemplo actualizado solo en esta sesión.');
+      } else {
+        const savedPatient = await createPatientRecord(patientRecord);
+        setSelectedPatientId(savedPatient.id);
+        setForm(patientToForm(savedPatient));
+        setSaveMessage('Paciente guardado en la base de datos y agregado al listado.');
+      }
+    } catch (error) {
+      setSaveMessage(`No se pudo guardar el paciente: ${getErrorMessage(error)}`);
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -170,7 +152,7 @@ export function PacientesPage() {
           <p className={styles.eyebrow}>Gestión de pacientes</p>
           <h1>Pacientes</h1>
           <p className={styles.lead}>
-            Perfiles de seguimiento pediátrico y adulto en un solo lugar.
+            Datos personales y de contacto vinculados a los registros de la base de datos.
           </p>
         </div>
         <button className={styles.primaryButton} onClick={startNewPatient} type="button">
@@ -185,6 +167,14 @@ export function PacientesPage() {
             <span className={styles.countBadge}>{patients.length}</span>
           </div>
           <p className={styles.panelDescription}>Selecciona un perfil para consultarlo o editarlo.</p>
+          {patientLoadError && (
+            <p className={styles.databaseNotice} role="alert">
+              No se pudieron sincronizar los pacientes con la base de datos: {patientLoadError}
+            </p>
+          )}
+          {isLoadingPatients && (
+            <p className={styles.panelDescription} role="status">Cargando pacientes guardados...</p>
+          )}
           <ul className={styles.patientList}>
             {patients.map((patient) => (
               <li key={patient.id}>
@@ -197,221 +187,137 @@ export function PacientesPage() {
                   type="button"
                 >
                   <span aria-hidden="true" className={styles.avatar}>
-                    {patient.profileType === 'pediatric' ? 'P' : 'A'}
+                    {patient.isDatabaseRecord ? '✓' : patient.profileType === 'pediatric' ? 'P' : 'A'}
                   </span>
                   <span className={styles.patientText}>
                     <strong>{patient.name}</strong>
                     <span>{getPatientDescription(patient)}</span>
                   </span>
                   <span className={styles.profileTag}>
-                    {patient.profileType === 'pediatric' ? 'Pediátrico' : 'Adulto'}
+                    {patient.isDatabaseRecord
+                      ? `ID ${patient.id}`
+                      : patient.profileType === 'pediatric' ? 'Pediátrico' : 'Adulto'}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
           <p className={styles.exampleNote}>
-            Los dos perfiles iniciales son ejemplos editables. Los cambios se mantienen en el estado
-            de esta sesión.
+            Los perfiles iniciales identificados como pediátrico o adulto son ejemplos de la sesión.
+            Los nuevos registros se guardan en la base de datos.
           </p>
         </section>
 
         <section aria-labelledby="patient-form-title" className={styles.formPanel}>
           <div className={styles.panelHeading}>
             <div>
-              <p className={styles.eyebrow}>{selectedPatient ? 'Editar perfil' : 'Nuevo registro'}</p>
+              <p className={styles.eyebrow}>{selectedPatient ? 'Editar registro' : 'Nuevo registro'}</p>
               <h2 id="patient-form-title">
                 {selectedPatient ? selectedPatient.name : 'Datos del paciente'}
               </h2>
             </div>
             {selectedPatient && (
-              <span className={styles.editBadge}>Edición</span>
+              <span className={styles.editBadge}>
+                {selectedPatient.isDatabaseRecord ? `ID ${selectedPatient.id}` : 'Ejemplo'}
+              </span>
             )}
           </div>
 
           <form className={styles.patientForm} onSubmit={handleSubmit}>
+            <div className={styles.fieldGrid}>
+              <div className={styles.field}>
+                <label htmlFor="patient-name">Nombre</label>
+                <input
+                  autoComplete="given-name"
+                  id="patient-name"
+                  maxLength={100}
+                  onChange={(event) => updateField('name', event.target.value)}
+                  required
+                  value={form.name}
+                />
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="patient-surname">Apellido</label>
+                <input
+                  autoComplete="family-name"
+                  id="patient-surname"
+                  maxLength={100}
+                  onChange={(event) => updateField('surname', event.target.value)}
+                  required
+                  value={form.surname}
+                />
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="patient-dni">DNI</label>
+                <input
+                  autoComplete="off"
+                  id="patient-dni"
+                  maxLength={20}
+                  onChange={(event) => updateField('dni', event.target.value)}
+                  value={form.dni}
+                />
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="patient-birth-date">Fecha de nacimiento</label>
+                <input
+                  autoComplete="bday"
+                  id="patient-birth-date"
+                  onChange={(event) => updateField('dateOfBirth', event.target.value)}
+                  type="date"
+                  value={form.dateOfBirth}
+                />
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="patient-sex">Sexo</label>
+                <select
+                  id="patient-sex"
+                  onChange={(event) => updateField('sex', event.target.value)}
+                  value={form.sex}
+                >
+                  <option value="">Sin especificar</option>
+                  <option value="Femenino">Femenino</option>
+                  <option value="Masculino">Masculino</option>
+                  <option value="Otro">Otro</option>
+                  <option value="Prefiere no decir">Prefiere no decir</option>
+                </select>
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="patient-email">Email</label>
+                <input
+                  autoComplete="email"
+                  id="patient-email"
+                  maxLength={150}
+                  onChange={(event) => updateField('email', event.target.value)}
+                  type="email"
+                  value={form.email}
+                />
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="patient-phone">Teléfono</label>
+                <input
+                  autoComplete="tel"
+                  id="patient-phone"
+                  maxLength={30}
+                  onChange={(event) => updateField('phone', event.target.value)}
+                  type="tel"
+                  value={form.phone}
+                />
+              </div>
+            </div>
             <div className={styles.field}>
-              <label htmlFor="patient-name">Nombre o identificador</label>
-              <input
-                autoComplete="off"
-                id="patient-name"
-                onChange={(event) => updateField('name', event.target.value)}
-                required
-                value={form.name}
+              <label htmlFor="patient-address">Dirección</label>
+              <textarea
+                autoComplete="street-address"
+                id="patient-address"
+                onChange={(event) => updateField('address', event.target.value)}
+                rows={2}
+                value={form.address}
               />
             </div>
-
             <div className={styles.field}>
-              <label htmlFor="profile-type">Tipo de perfil</label>
-              <select
-                id="profile-type"
-                onChange={(event) => {
-                  const profileType = event.target.value;
-                  if (profileType === 'pediatric' || profileType === 'adult') {
-                    changeProfileType(profileType);
-                  }
-                }}
-                value={form.profileType}
-              >
-                <option value="pediatric">Pediátrico</option>
-                <option value="adult">Adulto</option>
-              </select>
-            </div>
-
-            {form.profileType === 'pediatric' ? (
-              <>
-                <div className={styles.fieldGrid}>
-                  <div className={styles.field}>
-                    <label htmlFor="age-months">Edad (meses)</label>
-                    <input
-                      id="age-months"
-                      min="0"
-                      onChange={(event) => updateField('ageMonths', event.target.value)}
-                      required
-                      step="1"
-                      type="number"
-                      value={form.ageMonths}
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="pediatric-height">Talla (cm)</label>
-                    <input
-                      id="pediatric-height"
-                      min="0.1"
-                      onChange={(event) => updateField('heightCm', event.target.value)}
-                      required
-                      step="0.1"
-                      type="number"
-                      value={form.heightCm}
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="pediatric-weight">Peso (kg)</label>
-                    <input
-                      id="pediatric-weight"
-                      min="0.1"
-                      onChange={(event) => updateField('weightKg', event.target.value)}
-                      required
-                      step="0.1"
-                      type="number"
-                      value={form.weightKg}
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="feeding">Lactancia / fórmula</label>
-                    <select
-                      id="feeding"
-                      onChange={(event) => updateField('feeding', event.target.value)}
-                      value={form.feeding}
-                    >
-                      <option value="">Seleccionar</option>
-                      <option value="Lactancia materna">Lactancia materna</option>
-                      <option value="Fórmula">Fórmula</option>
-                      <option value="Lactancia mixta">Lactancia mixta</option>
-                      <option value="Alimentación complementaria">Alimentación complementaria</option>
-                    </select>
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label htmlFor="safety-guidance">Pautas de seguridad alimentaria</label>
-                  <textarea
-                    id="safety-guidance"
-                    onChange={(event) => updateField('safetyGuidance', event.target.value)}
-                    placeholder="Ej.: evitar frutos secos enteros y cortar alimentos redondos."
-                    rows={3}
-                    value={form.safetyGuidance}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className={styles.fieldGrid}>
-                  <div className={styles.field}>
-                    <label htmlFor="adult-weight">Peso (kg)</label>
-                    <input
-                      id="adult-weight"
-                      min="0.1"
-                      onChange={(event) => updateField('weightKg', event.target.value)}
-                      required
-                      step="0.1"
-                      type="number"
-                      value={form.weightKg}
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="adult-height">Talla (cm)</label>
-                    <input
-                      id="adult-height"
-                      min="0.1"
-                      onChange={(event) => updateField('heightCm', event.target.value)}
-                      required
-                      step="0.1"
-                      type="number"
-                      value={form.heightCm}
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="bmi">IMC calculado</label>
-                    <output className={styles.calculatedValue} id="bmi">{calculatedBmi}</output>
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="body-fat">Grasa corporal (%)</label>
-                    <input
-                      id="body-fat"
-                      max="100"
-                      min="0"
-                      onChange={(event) => updateField('bodyFatPercent', event.target.value)}
-                      step="0.1"
-                      type="number"
-                      value={form.bodyFatPercent}
-                    />
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label htmlFor="lab-analysis">Análisis de laboratorio</label>
-                  <textarea
-                    id="lab-analysis"
-                    onChange={(event) => updateField('labAnalysis', event.target.value)}
-                    rows={2}
-                    value={form.labAnalysis}
-                  />
-                </div>
-                <div className={styles.field}>
-                  <label htmlFor="diet-evolution">Evolución de dieta</label>
-                  <textarea
-                    id="diet-evolution"
-                    onChange={(event) => updateField('dietEvolution', event.target.value)}
-                    rows={2}
-                    value={form.dietEvolution}
-                  />
-                </div>
-                <div className={styles.fieldGrid}>
-                  <div className={styles.field}>
-                    <label htmlFor="pathologies">Patologías</label>
-                    <textarea
-                      id="pathologies"
-                      onChange={(event) => updateField('pathologies', event.target.value)}
-                      rows={2}
-                      value={form.pathologies}
-                    />
-                  </div>
-                  <div className={styles.field}>
-                    <label htmlFor="sports-nutrition">Nutrición deportiva</label>
-                    <textarea
-                      id="sports-nutrition"
-                      onChange={(event) => updateField('sportsNutrition', event.target.value)}
-                      rows={2}
-                      value={form.sportsNutrition}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className={styles.field}>
-              <label htmlFor="observations">Observaciones</label>
+              <label htmlFor="patient-observations">Observaciones</label>
               <textarea
-                id="observations"
+                id="patient-observations"
                 onChange={(event) => updateField('observations', event.target.value)}
                 rows={3}
                 value={form.observations}
@@ -420,8 +326,8 @@ export function PacientesPage() {
 
             <div aria-live="polite" className={styles.formFooter}>
               <p className={styles.saveMessage}>{saveMessage}</p>
-              <button className={styles.primaryButton} type="submit">
-                {selectedPatient ? 'Guardar cambios' : 'Agregar paciente'}
+              <button className={styles.primaryButton} disabled={isSaving} type="submit">
+                {isSaving ? 'Guardando...' : selectedPatient ? 'Guardar cambios' : 'Agregar paciente'}
               </button>
             </div>
           </form>

@@ -215,6 +215,17 @@
   line-height: 1.55;
 }
 
+.databaseNotice {
+  margin: 0 0 14px;
+  padding: 11px 12px;
+  border: 1px solid #efd6c9;
+  border-radius: 10px;
+  background: #fff7f2;
+  color: #88543d;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
 .patientForm {
   display: grid;
   gap: 15px;
@@ -262,6 +273,13 @@
 .patientForm input::placeholder,
 .patientForm textarea::placeholder {
   color: #a0aaa2;
+}
+
+.patientForm input:disabled,
+.patientForm select:disabled,
+.patientForm textarea:disabled {
+  background: #f7f9f6;
+  cursor: wait;
 }
 
 .calculatedValue {
@@ -313,6 +331,11 @@
 
 .primaryButton:hover {
   background: #28583f;
+}
+
+.primaryButton:disabled {
+  background: #8ca897;
+  cursor: wait;
 }
 
 @media (max-width: 850px) {

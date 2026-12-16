@@ -1,6 +1,6 @@
 # Nutricion-App
 
-Monorepo inicial para una aplicación de gestión de consultorio nutricional. El frontend React y la API NestJS se ejecutan como paquetes independientes; la API puede iniciar sin PostgreSQL mientras todavía no se implementen operaciones de datos.
+Monorepo para una aplicación de gestión de consultorio nutricional. El frontend React y la API NestJS se ejecutan como paquetes independientes. El backend puede iniciar sin PostgreSQL, pero el registro y listado de pacientes requieren que la base esté configurada.
 
 ## Requisitos
 
@@ -47,8 +47,9 @@ Los ejemplos por entorno están en `frontend/.env.development.example`, `fronten
 - `PORT`: puerto de la API; por defecto `3000`.
 - `FRONTEND_URL`: origen permitido por CORS; por defecto `http://localhost:5173`.
 - `DATABASE_URL`: conexión PostgreSQL usada por Prisma cuando se invoque una operación de base de datos.
+- `DEFAULT_PROFESSIONAL_ID`: ID de un profesional existente; se usa para vincular y filtrar los pacientes mientras no haya autenticación.
 
-Para desarrollo local, `DATABASE_URL` puede apuntar a una base PostgreSQL local. Para testing y producción, configurar valores separados en el entorno de ejecución; para Amazon RDS usar el endpoint, puerto, base y credenciales proporcionados por el entorno, y almacenar el secreto fuera del código (por ejemplo, AWS Secrets Manager). Consultar [la guía de base de datos](docs/database.md).
+Para desarrollo local, `DATABASE_URL` puede apuntar a una base PostgreSQL local. Aplicar [schema.sql](schema.sql), configurar `DEFAULT_PROFESSIONAL_ID` con el ID de un profesional existente y generar el cliente Prisma con `npm run db:generate`. Para testing y producción, configurar valores separados en el entorno de ejecución; para Amazon RDS usar el endpoint, puerto, base y credenciales proporcionados por el entorno, y almacenar el secreto fuera del código (por ejemplo, AWS Secrets Manager). Consultar [la guía de base de datos](docs/database.md).
 
 ## Estructura
 

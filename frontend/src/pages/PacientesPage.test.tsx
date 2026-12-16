@@ -1,44 +1,44 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PatientProvider } from '../features/patients/PatientProvider';
-import { HomePage } from './HomePage';
 import { PacientesPage } from './PacientesPage';
 
+const { createPatientRecord, getPatientRecords, updatePatientRecord } = vi.hoisted(() => ({
+  createPatientRecord: vi.fn(),
+  getPatientRecords: vi.fn(),
+  updatePatientRecord: vi.fn(),
+}));
+
+vi.mock('../features/patients/patientService', () => ({
+  createPatientRecord,
+  getPatientRecords,
+  updatePatientRecord,
+}));
+
+const storedPatient = {
+  id: '42',
+  name: 'Marta',
+  surname: 'Díaz',
+  dni: '30123456',
+  dateOfBirth: '1990-04-15',
+  sex: 'Femenino',
+  email: 'marta@example.com',
+  phone: '+54 11 1234-5678',
+  address: 'Calle 123',
+  observations: 'Control anual',
+  active: true,
+};
+
 describe('PacientesPage', () => {
-  it('agrega un perfil pediátrico y actualiza el contador del inicio', () => {
-    render(
-      <PatientProvider>
-        <MemoryRouter initialEntries={['/']}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/pacientes" element={<PacientesPage />} />
-          </Routes>
-        </MemoryRouter>
-      </PatientProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('link', { name: /Pacientes: Perfiles pediátricos/ }));
-    fireEvent.change(screen.getByLabelText('Nombre o identificador'), {
-      target: { value: 'Luna Ejemplo' },
-    });
-    fireEvent.change(screen.getByLabelText('Edad (meses)'), { target: { value: '24' } });
-    fireEvent.change(screen.getByLabelText('Talla (cm)'), { target: { value: '87.5' } });
-    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '12.3' } });
-    fireEvent.change(screen.getByLabelText('Lactancia / fórmula'), {
-      target: { value: 'Fórmula' },
-    });
-    fireEvent.change(screen.getByLabelText('Pautas de seguridad alimentaria'), {
-      target: { value: 'Cortar alimentos redondos.' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Agregar paciente' }));
-
-    expect(screen.getByRole('button', { name: /Luna Ejemplo/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: '← Inicio' }));
-    expect(screen.getByLabelText('3 pacientes')).toBeInTheDocument();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getPatientRecords.mockResolvedValue([]);
+    createPatientRecord.mockResolvedValue(storedPatient);
+    updatePatientRecord.mockResolvedValue(storedPatient);
   });
 
-  it('calcula el IMC adulto y permite agregar el perfil', () => {
+  it('guarda los datos del esquema de pacientes y muestra el ID asignado por la base', async () => {
     render(
       <PatientProvider>
         <MemoryRouter initialEntries={['/pacientes']}>
@@ -47,24 +47,34 @@ describe('PacientesPage', () => {
       </PatientProvider>,
     );
 
-    fireEvent.change(screen.getByLabelText('Tipo de perfil'), {
-      target: { value: 'adult' },
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Marta' } });
+    fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Díaz' } });
+    fireEvent.change(screen.getByLabelText('DNI'), { target: { value: '30123456' } });
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'marta@example.com' },
     });
-    fireEvent.change(screen.getByLabelText('Nombre o identificador'), {
-      target: { value: 'Alex Ejemplo' },
+    fireEvent.change(screen.getByLabelText('Teléfono'), {
+      target: { value: '+54 11 1234-5678' },
     });
-    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '70' } });
-    fireEvent.change(screen.getByLabelText('Talla (cm)'), { target: { value: '170' } });
-    fireEvent.change(screen.getByLabelText('Grasa corporal (%)'), {
-      target: { value: '22.5' },
-    });
-
-    expect(screen.getByLabelText('IMC calculado')).toHaveTextContent('24.2');
     fireEvent.click(screen.getByRole('button', { name: 'Agregar paciente' }));
-    expect(screen.getByRole('button', { name: /Alex Ejemplo/ })).toBeInTheDocument();
+
+    expect(await screen.findByText('Paciente guardado en la base de datos y agregado al listado.'))
+      .toBeInTheDocument();
+    expect(createPatientRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Marta',
+        surname: 'Díaz',
+        dni: '30123456',
+        email: 'marta@example.com',
+        phone: '+54 11 1234-5678',
+      }),
+    );
+    expect(screen.getByRole('button', { name: /Marta Díaz/ })).toBeInTheDocument();
+    expect(screen.getByText('ID 42')).toBeInTheDocument();
   });
 
-  it('carga en el formulario el perfil seleccionado para editarlo', () => {
+  it('carga registros guardados y persiste sus cambios', async () => {
+    getPatientRecords.mockResolvedValue([storedPatient]);
     render(
       <PatientProvider>
         <MemoryRouter initialEntries={['/pacientes']}>
@@ -73,16 +83,17 @@ describe('PacientesPage', () => {
       </PatientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Paciente adulto de ejemplo/ }));
-
-    expect(screen.getByLabelText('Nombre o identificador')).toHaveValue(
-      'Paciente adulto de ejemplo',
-    );
-    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '72' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Marta Díaz/ }));
+    fireEvent.change(screen.getByLabelText('Teléfono'), {
+      target: { value: '+54 11 9999-0000' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
-    expect(screen.getByRole('button', { name: /Paciente adulto de ejemplo.*72 kg/ })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(updatePatientRecord).toHaveBeenCalledWith(
+        '42',
+        expect.objectContaining({ phone: '+54 11 9999-0000' }),
+      );
+    });
   });
 });
