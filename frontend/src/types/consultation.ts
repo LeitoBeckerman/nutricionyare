@@ -66,6 +66,10 @@ export interface CompleteAppointmentInput {
   evolution: string;
   indications: string;
   observations: string;
+  weightKg: number | null;
+  heightCm: number | null;
+  waistCm: number | null;
+  measurementObservations: string;
 }
 
 export type AppointmentOperationResult =

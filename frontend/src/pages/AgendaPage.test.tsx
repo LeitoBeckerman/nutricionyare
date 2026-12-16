@@ -179,11 +179,18 @@ describe('AgendaPage', () => {
     fireEvent.change(reservedDetails.getByLabelText('Observaciones'), {
       target: { value: 'Seguimiento sin novedades.' },
     });
+    fireEvent.change(reservedDetails.getByLabelText('Peso (kg)'), {
+      target: { value: '72.5' },
+    });
+    fireEvent.change(reservedDetails.getByLabelText('Talla (cm)'), {
+      target: { value: '175' },
+    });
     fireEvent.click(reservedDetails.getByRole('button', { name: 'Confirmar atención' }));
 
     await waitFor(() => {
       expect(screen.getByTestId('record-appointment-example-reserved')).toHaveTextContent('|attended|');
     });
+    expect(await screen.findByText(/Atención, consulta y medición guardadas/)).toBeInTheDocument();
     expect(screen.getByTestId('record-appointment-example-reserved')).toHaveTextContent(
       '|attended|',
     );

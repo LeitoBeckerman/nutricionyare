@@ -28,6 +28,10 @@ interface CompletionNotes {
   evolution: string;
   indications: string;
   observations: string;
+  weightKg: string;
+  heightCm: string;
+  waistCm: string;
+  measurementObservations: string;
 }
 
 function emptyAppointmentForm(): AppointmentFormValues {
@@ -211,6 +215,10 @@ export function AgendaPage() {
       evolution: consultation?.evolution ?? '',
       indications: consultation?.indications ?? '',
       observations: consultation?.observations ?? '',
+      weightKg: '',
+      heightCm: '',
+      waistCm: '',
+      measurementObservations: '',
     };
   }
 
@@ -244,6 +252,10 @@ export function AgendaPage() {
           evolution: consultation?.evolution ?? '',
           indications: consultation?.indications ?? '',
           observations: consultation?.observations ?? '',
+          weightKg: '',
+          heightCm: '',
+          waistCm: '',
+          measurementObservations: '',
         }),
         [field]: value,
       },
@@ -291,14 +303,34 @@ export function AgendaPage() {
     appointment: Appointment,
   ) {
     event.preventDefault();
-    const result = await completeAppointment(appointment.id, getNotesValues(appointment));
+    const values = getNotesValues(appointment);
+    const weightKg = values.weightKg.trim() ? Number(values.weightKg) : null;
+    const heightCm = values.heightCm.trim() ? Number(values.heightCm) : null;
+    const waistCm = values.waistCm.trim() ? Number(values.waistCm) : null;
+    if ([weightKg, heightCm, waistCm].some((value) =>
+      value !== null && (!Number.isFinite(value) || value < 0),
+    )) {
+      setFeedback(appointment.id, 'Revisa que peso, talla y cintura sean valores numéricos válidos.', true);
+      return;
+    }
+    const hasBodyMeasurement = weightKg !== null || heightCm !== null || waistCm !== null;
+    const result = await completeAppointment(appointment.id, {
+      evolution: values.evolution,
+      indications: values.indications,
+      observations: values.observations,
+      weightKg,
+      heightCm,
+      waistCm,
+      measurementObservations: values.measurementObservations.trim()
+        || (hasBodyMeasurement ? '' : 'No se midió'),
+    });
     if (!result.ok) {
       setFeedback(appointment.id, result.message, true);
       return;
     }
     setFeedback(
       appointment.id,
-      'Turno marcado como atendido y consulta actualizada en el historial.',
+      'Atención, consulta y medición guardadas. Si no se cargaron valores, quedó registrado “No se midió”.',
       false,
     );
   }
@@ -602,6 +634,76 @@ export function AgendaPage() {
                               value={notesForAppointment.observations}
                             />
                           </div>
+                          <fieldset className={styles.measurementFields}>
+                            <legend>Medición de esta atención (opcional)</legend>
+                            <div className={styles.fieldGrid}>
+                              <div className={styles.field}>
+                                <label htmlFor={`weight-${appointment.id}`}>Peso (kg)</label>
+                                <input
+                                  id={`weight-${appointment.id}`}
+                                  min="0"
+                                  onChange={(event) => updateNotesValue(
+                                    appointment,
+                                    'weightKg',
+                                    event.target.value,
+                                  )}
+                                  step="0.01"
+                                  type="number"
+                                  value={notesForAppointment.weightKg}
+                                />
+                              </div>
+                              <div className={styles.field}>
+                                <label htmlFor={`height-${appointment.id}`}>Talla (cm)</label>
+                                <input
+                                  id={`height-${appointment.id}`}
+                                  min="0"
+                                  onChange={(event) => updateNotesValue(
+                                    appointment,
+                                    'heightCm',
+                                    event.target.value,
+                                  )}
+                                  step="0.1"
+                                  type="number"
+                                  value={notesForAppointment.heightCm}
+                                />
+                              </div>
+                              <div className={styles.field}>
+                                <label htmlFor={`waist-${appointment.id}`}>Cintura (cm)</label>
+                                <input
+                                  id={`waist-${appointment.id}`}
+                                  min="0"
+                                  onChange={(event) => updateNotesValue(
+                                    appointment,
+                                    'waistCm',
+                                    event.target.value,
+                                  )}
+                                  step="0.1"
+                                  type="number"
+                                  value={notesForAppointment.waistCm}
+                                />
+                              </div>
+                            </div>
+                            <div className={styles.field}>
+                              <label htmlFor={`measurement-observations-${appointment.id}`}>
+                                Observaciones de medición
+                              </label>
+                              <textarea
+                                id={`measurement-observations-${appointment.id}`}
+                                onChange={(event) => updateNotesValue(
+                                  appointment,
+                                  'measurementObservations',
+                                  event.target.value,
+                                )}
+                                placeholder="Si no se midió, puedes indicar el motivo."
+                                rows={2}
+                                value={notesForAppointment.measurementObservations}
+                              />
+                            </div>
+                            <p className={styles.fieldHint}>
+                              El IMC se calcula al guardar cuando se ingresan peso y talla.
+                              Si dejas los tres valores vacíos, se registra “No se midió”.
+                            </p>
+                          </fieldset>
                           <button className={styles.primaryButton} type="submit">
                             Confirmar atención
                           </button>

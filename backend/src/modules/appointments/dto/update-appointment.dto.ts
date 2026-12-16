@@ -1,4 +1,14 @@
-import { IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class UpdateAppointmentDto {
   @IsOptional()
@@ -26,4 +36,24 @@ export class UpdateAppointmentDto {
   @IsOptional()
   @IsString()
   observations?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  weightKg?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  heightCm?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  waistCm?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  measurementObservations?: string;
 }

@@ -154,6 +154,42 @@ export class AppointmentsService {
               ...consultationData,
             },
           });
+      if (dto.status === 'attended') {
+        const weight = dto.weightKg ?? null;
+        const height = dto.heightCm ?? null;
+        const hasBodyMeasurement = weight !== null || height !== null || dto.waistCm != null;
+        const bmi = weight !== null && height !== null && height > 0
+          ? weight / ((height / 100) ** 2)
+          : null;
+        const measurementData = {
+          fechaMedicion: startsAt,
+          peso: weight,
+          altura: height,
+          imc: bmi,
+          circunferenciaCintura: dto.waistCm ?? null,
+          observaciones: dto.measurementObservations?.trim()
+            || (hasBodyMeasurement ? null : 'No se midió'),
+        };
+        const existingMeasurement = await transaction.medicion.findFirst({
+          where: { consultaId: consultation.id },
+          select: { id: true },
+        });
+        if (existingMeasurement) {
+          await transaction.medicion.update({
+            where: { id: existingMeasurement.id },
+            data: measurementData,
+          });
+        } else {
+          await transaction.medicion.create({
+            data: {
+              pacienteId: current.pacienteId,
+              profesionalId: ownerId,
+              consultaId: consultation.id,
+              ...measurementData,
+            },
+          });
+        }
+      }
       const persisted = await transaction.agenda.findUniqueOrThrow({
         where: { id: updated.id },
         include: {

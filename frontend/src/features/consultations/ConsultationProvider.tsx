@@ -678,6 +678,10 @@ export function ConsultationProvider({ children }: ConsultationProviderProps) {
             evolution: notes.evolution.trim(),
             indications: notes.indications.trim(),
             observations: notes.observations.trim(),
+            weightKg: notes.weightKg,
+            heightCm: notes.heightCm,
+            waistCm: notes.waistCm,
+            measurementObservations: notes.measurementObservations.trim(),
           });
           const updatedAppointment: Appointment = {
             ...appointment,
