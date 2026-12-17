@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
 import { CreateAntecedentDto } from './dto/create-antecedent.dto.js';
@@ -18,6 +27,21 @@ export class ClinicalRecordsController {
     return this.clinicalRecordsService.findMeasurements(
       patientId,
       request.user.professionalId,
+    );
+  }
+
+  @Get('attentions')
+  findAttentions(
+    @Param('patientId') patientId: string,
+    @Query('from') from: string,
+    @Query('to') to: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.clinicalRecordsService.findAttentions(
+      patientId,
+      request.user.professionalId,
+      from,
+      to,
     );
   }
 

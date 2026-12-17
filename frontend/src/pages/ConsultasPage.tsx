@@ -1,39 +1,9 @@
 import { useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { usePatients } from '../features/patients/usePatients';
 import { useConsultations } from '../features/consultations/useConsultations';
 import { ClinicalRecordsPanel } from '../features/health/ClinicalRecordsPanel';
-import type { ConsultationStatus } from '../types/consultation';
 import styles from './ConsultasPage.module.css';
-
-interface ConsultationFormValues {
-  startsAt: string;
-  durationMinutes: string;
-  reason: string;
-  clinicalSummary: string;
-  evolution: string;
-  indications: string;
-  observations: string;
-  status: ConsultationStatus;
-}
-
-function emptyForm(): ConsultationFormValues {
-  return {
-    startsAt: '',
-    durationMinutes: '60',
-    reason: '',
-    clinicalSummary: '',
-    evolution: '',
-    indications: '',
-    observations: '',
-    status: 'completed',
-  };
-}
-
-function isFuture(value: string): boolean {
-  return value !== '' && new Date(value).getTime() > Date.now();
-}
 
 function getOptionalDni(patient: ReturnType<typeof usePatients>['patients'][number]): string {
   return 'dni' in patient && typeof patient.dni === 'string' ? patient.dni : '';
@@ -60,7 +30,7 @@ function formatTimeRange(startsAt: string, durationMinutes: number): string {
   return `${timeFormatter.format(start)}–${timeFormatter.format(end)} · ${durationMinutes} min`;
 }
 
-function getStatusLabel(status: ConsultationStatus): string {
+function getStatusLabel(status: string): string {
   if (status === 'completed') {
     return 'Realizada';
   }
@@ -92,12 +62,9 @@ function getProfileDescription(
 
 export function ConsultasPage() {
   const { patients } = usePatients();
-  const { consultations, appointments, createConsultation } = useConsultations();
+  const { consultations, appointments } = useConsultations();
   const [patientSearch, setPatientSearch] = useState('');
   const [selectedPatientId, setSelectedPatientId] = useState('');
-  const [form, setForm] = useState<ConsultationFormValues>(() => emptyForm());
-  const [feedback, setFeedback] = useState('');
-  const [feedbackIsError, setFeedbackIsError] = useState(false);
 
   const selectedPatient = patients.find((patient) => patient.id === selectedPatientId);
   const filteredPatients = useMemo(() => {
@@ -120,85 +87,8 @@ export function ConsultasPage() {
     () => new Map(appointments.map((appointment) => [appointment.id, appointment] as const)),
     [appointments],
   );
-  const futureAppointment = isFuture(form.startsAt);
-
-  function updateField(
-    field: Exclude<keyof ConsultationFormValues, 'status' | 'startsAt'>,
-    value: string,
-  ) {
-    setForm((currentForm) => ({ ...currentForm, [field]: value }));
-    setFeedback('');
-  }
-
-  function updateStartTime(value: string) {
-    setForm((currentForm) => ({
-      ...currentForm,
-      startsAt: value,
-      status: isFuture(value) ? 'reserved' : 'completed',
-    }));
-    setFeedback('');
-  }
-
-  function updateStatus(value: string) {
-    if (value === 'completed' || value === 'cancelled' || value === 'reserved') {
-      setForm((currentForm) => ({ ...currentForm, status: value }));
-      setFeedback('');
-    }
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedPatient) {
-      setFeedback('Selecciona un paciente antes de guardar la consulta.');
-      setFeedbackIsError(true);
-      return;
-    }
-
-    const textFields = [
-      form.reason,
-      form.clinicalSummary,
-      form.evolution,
-      form.indications,
-      form.observations,
-    ];
-    if (textFields.some((value) => !value.trim())) {
-      setFeedback('Completa todos los campos clínicos requeridos.');
-      setFeedbackIsError(true);
-      return;
-    }
-
-    const result = await createConsultation({
-      patientId: selectedPatient.id,
-      startsAt: form.startsAt,
-      durationMinutes: Number(form.durationMinutes),
-      reason: form.reason.trim(),
-      clinicalSummary: form.clinicalSummary.trim(),
-      evolution: form.evolution.trim(),
-      indications: form.indications.trim(),
-      observations: form.observations.trim(),
-      status: futureAppointment ? 'reserved' : form.status,
-    });
-
-    if (!result.ok) {
-      setFeedback(result.message);
-      setFeedbackIsError(true);
-      return;
-    }
-
-    setForm(emptyForm());
-    setFeedback(
-      result.appointment
-        ? result.appointment.status === 'reserved'
-          ? 'Consulta registrada y turno reservado en la agenda compartida.'
-          : 'Consulta registrada también en la agenda.'
-        : 'Consulta registrada en el historial del paciente.',
-    );
-    setFeedbackIsError(false);
-  }
-
   function handlePatientChange(patientId: string) {
     setSelectedPatientId(patientId);
-    setFeedback('');
   }
 
   return (
@@ -209,7 +99,7 @@ export function ConsultasPage() {
           <p className={styles.eyebrow}>Atención e historial</p>
           <h1>Consultas</h1>
           <p className={styles.lead}>
-            Registra la evolución y mantén cada encuentro vinculado a su paciente.
+            Consulta las atenciones y mediciones registradas para cada paciente.
           </p>
         </div>
       </header>
@@ -277,193 +167,64 @@ export function ConsultasPage() {
 
       <ClinicalRecordsPanel patientId={selectedPatient?.id ?? null} />
 
-      <div className={styles.contentGrid}>
-        <section aria-label="Historial de consultas" className={styles.historyPanel}>
-          <div className={styles.sectionHeading}>
-            <div>
-              <p className={styles.eyebrow}>Seguimiento</p>
-              <h2>Historial cronológico</h2>
-            </div>
-            {selectedPatient && (
-              <span className={styles.patientCount}>{patientHistory.length} registros</span>
-            )}
+      <section aria-label="Historial de consultas" className={styles.historyPanel}>
+        <div className={styles.sectionHeading}>
+          <div>
+            <p className={styles.eyebrow}>Seguimiento</p>
+            <h2>Historial cronológico</h2>
           </div>
-
-          {!selectedPatient ? (
-            <p className={styles.emptyState}>Elige un paciente para consultar su historial.</p>
-          ) : patientHistory.length === 0 ? (
-            <p className={styles.emptyState}>Todavía no hay consultas registradas para este paciente.</p>
-          ) : (
-            <div className={styles.historyList}>
-              {patientHistory.map((consultation) => {
-                const appointment = consultation.appointmentId
-                  ? appointmentsById.get(consultation.appointmentId)
-                  : undefined;
-                return (
-                  <details
-                    className={`${styles.historyItem} ${styles[consultation.status]}`}
-                    key={consultation.id}
-                  >
-                    <summary>
-                      <span className={styles.historyDate}>
-                        <time dateTime={consultation.startsAt}>
-                          {formatDateTime(consultation.startsAt)}
-                        </time>
-                        <strong>{consultation.reason}</strong>
-                      </span>
-                      <span className={`${styles.statusBadge} ${styles[consultation.status]}`}>
-                        {getStatusLabel(consultation.status)}
-                      </span>
-                    </summary>
-                    <div className={styles.historyDetail}>
-                      {appointment && (
-                        <p className={styles.appointmentInfo}>
-                          Turno vinculado · {formatTimeRange(
-                            appointment.startsAt,
-                            appointment.durationMinutes,
-                          )}
-                        </p>
-                      )}
-                      <p><strong>Resumen clínico:</strong> {consultation.clinicalSummary || 'Sin registrar.'}</p>
-                      <p><strong>Evolución:</strong> {consultation.evolution || 'Sin registrar.'}</p>
-                      <p><strong>Indicaciones:</strong> {consultation.indications || 'Sin registrar.'}</p>
-                      <p><strong>Observaciones:</strong> {consultation.observations || 'Sin registrar.'}</p>
-                      <span className={styles.recordId}>Consulta {consultation.id}</span>
-                    </div>
-                  </details>
-                );
-              })}
-            </div>
+          {selectedPatient && (
+            <span className={styles.patientCount}>{patientHistory.length} registros</span>
           )}
-        </section>
+        </div>
 
-        <section aria-labelledby="new-consultation-title" className={styles.formPanel}>
-          <div className={styles.sectionHeading}>
-            <div>
-              <p className={styles.eyebrow}>Nuevo registro</p>
-              <h2 id="new-consultation-title">Registrar consulta</h2>
-            </div>
+        {!selectedPatient ? (
+          <p className={styles.emptyState}>Elige un paciente para consultar su historial.</p>
+        ) : patientHistory.length === 0 ? (
+          <p className={styles.emptyState}>Todavía no hay consultas registradas para este paciente.</p>
+        ) : (
+          <div className={styles.historyList}>
+            {patientHistory.map((consultation) => {
+              const appointment = consultation.appointmentId
+                ? appointmentsById.get(consultation.appointmentId)
+                : undefined;
+              return (
+                <details
+                  className={`${styles.historyItem} ${styles[consultation.status]}`}
+                  key={consultation.id}
+                >
+                  <summary>
+                    <span className={styles.historyDate}>
+                      <time dateTime={consultation.startsAt}>
+                        {formatDateTime(consultation.startsAt)}
+                      </time>
+                      <strong>{consultation.reason}</strong>
+                    </span>
+                    <span className={`${styles.statusBadge} ${styles[consultation.status]}`}>
+                      {getStatusLabel(consultation.status)}
+                    </span>
+                  </summary>
+                  <div className={styles.historyDetail}>
+                    {appointment && (
+                      <p className={styles.appointmentInfo}>
+                        Turno vinculado · {formatTimeRange(
+                          appointment.startsAt,
+                          appointment.durationMinutes,
+                        )}
+                      </p>
+                    )}
+                    <p><strong>Resumen clínico:</strong> {consultation.clinicalSummary || 'Sin registrar.'}</p>
+                    <p><strong>Evolución:</strong> {consultation.evolution || 'Sin registrar.'}</p>
+                    <p><strong>Indicaciones:</strong> {consultation.indications || 'Sin registrar.'}</p>
+                    <p><strong>Observaciones:</strong> {consultation.observations || 'Sin registrar.'}</p>
+                    <span className={styles.recordId}>Consulta {consultation.id}</span>
+                  </div>
+                </details>
+              );
+            })}
           </div>
-
-          <form className={styles.consultationForm} onSubmit={handleSubmit}>
-            <div className={styles.fieldGrid}>
-              <div className={styles.field}>
-                <label htmlFor="consultation-datetime">Fecha y hora *</label>
-                <input
-                  id="consultation-datetime"
-                  onChange={(event) => updateStartTime(event.target.value)}
-                  required
-                  step="900"
-                  type="datetime-local"
-                  value={form.startsAt}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="consultation-duration">Duración del turno (minutos) *</label>
-                <input
-                  id="consultation-duration"
-                  max="480"
-                  min="15"
-                  onChange={(event) => updateField('durationMinutes', event.target.value)}
-                  required
-                  step="15"
-                  type="number"
-                  value={form.durationMinutes}
-                />
-              </div>
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="consultation-reason">Motivo *</label>
-              <input
-                id="consultation-reason"
-                onChange={(event) => updateField('reason', event.target.value)}
-                required
-                value={form.reason}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="consultation-summary">Resumen clínico *</label>
-              <textarea
-                id="consultation-summary"
-                onChange={(event) => updateField('clinicalSummary', event.target.value)}
-                required
-                rows={3}
-                value={form.clinicalSummary}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="consultation-evolution">Evolución *</label>
-              <textarea
-                id="consultation-evolution"
-                onChange={(event) => updateField('evolution', event.target.value)}
-                required
-                rows={3}
-                value={form.evolution}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="consultation-indications">Indicaciones *</label>
-              <textarea
-                id="consultation-indications"
-                onChange={(event) => updateField('indications', event.target.value)}
-                required
-                rows={3}
-                value={form.indications}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="consultation-observations">Observaciones *</label>
-              <textarea
-                id="consultation-observations"
-                onChange={(event) => updateField('observations', event.target.value)}
-                required
-                rows={3}
-                value={form.observations}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="consultation-status">Estado *</label>
-              <select
-                id="consultation-status"
-                onChange={(event) => updateStatus(event.target.value)}
-                required
-                value={futureAppointment ? 'reserved' : form.status}
-              >
-                {futureAppointment ? (
-                  <option value="reserved">Reservada · se creará un turno vinculado</option>
-                ) : (
-                  <>
-                    <option value="completed">Realizada</option>
-                    <option value="cancelled">Cancelada</option>
-                  </>
-                )}
-              </select>
-              {futureAppointment && (
-                <span className={styles.fieldHint}>
-                  Las consultas futuras se registran como turno reservado.
-                </span>
-              )}
-            </div>
-
-            <div aria-live="polite" className={styles.formFooter}>
-              {feedback && (
-                <p className={feedbackIsError ? styles.errorMessage : styles.successMessage} role={feedbackIsError ? 'alert' : 'status'}>
-                  {feedback}
-                </p>
-              )}
-              <button className={styles.submitButton} disabled={!selectedPatient} type="submit">
-                Guardar consulta
-              </button>
-            </div>
-          </form>
-        </section>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -25,12 +25,8 @@
 }
 
 .backLink:focus-visible,
-.patientSelect:focus-visible,
-.searchInput:focus-visible,
-.consultationForm input:focus-visible,
-.consultationForm select:focus-visible,
-.consultationForm textarea:focus-visible,
-.submitButton:focus-visible {
+.field input:focus-visible,
+.field select:focus-visible {
   outline: 2px solid #63806d;
   outline-offset: 2px;
 }
@@ -61,8 +57,7 @@
 }
 
 .patientPanel,
-.historyPanel,
-.formPanel {
+.historyPanel {
   min-width: 0;
   padding: 22px;
   border: 1px solid #e6ece6;
@@ -117,11 +112,8 @@
   font-weight: 700;
 }
 
-.searchInput,
-.patientSelect,
-.consultationForm input,
-.consultationForm select,
-.consultationForm textarea {
+.field input,
+.field select {
   width: 100%;
   min-height: 42px;
   padding: 10px 11px;
@@ -133,13 +125,7 @@
   font-size: 0.78rem;
 }
 
-.consultationForm textarea {
-  min-height: 76px;
-  resize: vertical;
-}
-
-.searchInput::placeholder,
-.consultationForm textarea::placeholder {
+.field input::placeholder {
   color: #a0aaa2;
 }
 
@@ -215,15 +201,7 @@
   line-height: 1.5;
 }
 
-.contentGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 18px;
-}
-
-.historyPanel,
-.formPanel {
+.historyPanel {
   padding: 21px;
 }
 
@@ -347,70 +325,6 @@
   font-size: 0.62rem;
 }
 
-.consultationForm {
-  display: grid;
-  gap: 13px;
-}
-
-.fieldGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.formFooter {
-  display: grid;
-  gap: 10px;
-  padding-top: 13px;
-  border-top: 1px solid #edf1ec;
-}
-
-.errorMessage,
-.successMessage {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 0.73rem;
-  line-height: 1.5;
-}
-
-.errorMessage {
-  background: #fff0ec;
-  color: #9c3d2e;
-}
-
-.successMessage {
-  background: #eaf4eb;
-  color: #426d4b;
-}
-
-.submitButton {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 11px;
-  background: #35674d;
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.submitButton:hover:not(:disabled) {
-  background: #28583f;
-}
-
-.submitButton:disabled {
-  cursor: not-allowed;
-  opacity: 0.52;
-}
-
-@media (max-width: 900px) {
-  .contentGrid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 620px) {
   .page {
     gap: 15px;
@@ -418,18 +332,13 @@
   }
 
   .patientPanel,
-  .historyPanel,
-  .formPanel {
+  .historyPanel {
     padding: 17px 15px;
     border-radius: 16px;
   }
 
   .patientControls,
   .patientContext {
-    grid-template-columns: 1fr;
-  }
-
-  .fieldGrid {
     grid-template-columns: 1fr;
   }
 

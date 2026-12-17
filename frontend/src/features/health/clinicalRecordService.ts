@@ -13,6 +13,28 @@ export interface MeasurementRecord {
   observations: string | null;
 }
 
+export interface PatientAttentionRecord {
+  id: string;
+  patientId: string;
+  appointmentId: string | null;
+  attendedAt: string;
+  reason: string | null;
+  clinicalSummary: string | null;
+  evolution: string | null;
+  indications: string | null;
+  observations: string | null;
+  durationMinutes: number | null;
+  measurement: {
+    id: string;
+    measuredAt: string;
+    weightKg: number | null;
+    heightCm: number | null;
+    bmi: number | null;
+    waistCm: number | null;
+    observations: string | null;
+  } | null;
+}
+
 export interface AntecedentRecord {
   id: string;
   patientId: string;
@@ -40,6 +62,18 @@ export interface CreateAntecedentInput {
 export async function getMeasurements(patientId: string): Promise<MeasurementRecord[]> {
   const response = await api.get<MeasurementRecord[]>(
     `/patients/${encodeURIComponent(patientId)}/measurements`,
+  );
+  return response.data;
+}
+
+export async function getPatientAttentions(
+  patientId: string,
+  from: string,
+  to: string,
+): Promise<PatientAttentionRecord[]> {
+  const response = await api.get<PatientAttentionRecord[]>(
+    `/patients/${encodeURIComponent(patientId)}/attentions`,
+    { params: { from, to } },
   );
   return response.data;
 }

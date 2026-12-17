@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { ConsultationProvider } from '../features/consultations/ConsultationProvider';
@@ -17,22 +17,6 @@ function renderConsultasPage() {
   );
 }
 
-function fillRequiredFields(reason: string) {
-  fireEvent.change(screen.getByLabelText('Motivo *'), { target: { value: reason } });
-  fireEvent.change(screen.getByLabelText('Resumen clínico *'), {
-    target: { value: 'Resumen clínico de prueba.' },
-  });
-  fireEvent.change(screen.getByLabelText('Evolución *'), {
-    target: { value: 'Evolución de prueba.' },
-  });
-  fireEvent.change(screen.getByLabelText('Indicaciones *'), {
-    target: { value: 'Indicaciones de prueba.' },
-  });
-  fireEvent.change(screen.getByLabelText('Observaciones *'), {
-    target: { value: 'Observaciones de prueba.' },
-  });
-}
-
 describe('ConsultasPage', () => {
   it('busca por identificador y muestra el contexto adulto seleccionado', () => {
     renderConsultasPage();
@@ -49,31 +33,15 @@ describe('ConsultasPage', () => {
     expect(screen.getByText('Talla 165 cm · Peso 68 kg · IMC 25.0')).toBeInTheDocument();
   });
 
-  it('crea un turno vinculado a la consulta futura y bloquea horarios solapados', async () => {
+  it('mantiene la ficha clínica y el historial sin permitir registrar consultas desde esta pantalla', () => {
     renderConsultasPage();
     fireEvent.change(screen.getByLabelText('Paciente *'), {
       target: { value: 'example-pediatric' },
     });
-    fireEvent.change(screen.getByLabelText('Fecha y hora *'), {
-      target: { value: '2099-12-31T10:00' },
-    });
-    fillRequiredFields('Control futuro de seguimiento');
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar consulta' }));
 
-    await screen.findByText('Consulta registrada y turno reservado en la agenda compartida.');
-
-    const history = screen.getByRole('region', { name: 'Historial de consultas' });
-    const consultationSummary = within(history).getByText('Control futuro de seguimiento');
-    fireEvent.click(consultationSummary);
-    expect(within(history).getAllByText(/Turno vinculado ·/)).toHaveLength(2);
-
-    fireEvent.change(screen.getByLabelText('Fecha y hora *'), {
-      target: { value: '2099-12-31T10:30' },
-    });
-    fillRequiredFields('Consulta solapada');
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar consulta' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('se solapa con otro turno reservado');
-    expect(within(history).queryByText('Consulta solapada')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Datos del paciente seleccionado')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Historial de consultas' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Registrar consulta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar consulta' })).not.toBeInTheDocument();
   });
 });

@@ -8,6 +8,72 @@ import { CreateMeasurementDto } from './dto/create-measurement.dto.js';
 export class ClinicalRecordsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async findAttentions(
+    patientId: string,
+    professionalId: string,
+    from: string,
+    to: string,
+  ) {
+    const ownerId = this.parseId(professionalId, 'profesional');
+    const patient = await this.findPatient(patientId, ownerId);
+    const rangeStart = this.parseDate(from, 'fecha inicial');
+    const rangeEnd = this.parseDate(to, 'fecha final');
+    if (rangeStart > rangeEnd) {
+      throw new BadRequestException('La fecha inicial debe ser anterior a la fecha final.');
+    }
+
+    const attentions = await this.prisma.consulta.findMany({
+      where: {
+        profesionalId: ownerId,
+        pacienteId: patient.id,
+        fechaConsulta: { gte: rangeStart, lte: rangeEnd },
+        agenda: { is: { estado: 'atendido' } },
+      },
+      include: {
+        agenda: { select: { id: true, fechaHoraInicio: true, fechaHoraFin: true } },
+        mediciones: {
+          orderBy: { fechaMedicion: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: { fechaConsulta: 'desc' },
+    });
+
+    return attentions.map((attention) => {
+      const measurement = attention.mediciones[0];
+      return {
+        id: attention.id.toString(),
+        patientId: attention.pacienteId.toString(),
+        appointmentId: attention.agendaId?.toString() ?? null,
+        attendedAt: attention.fechaConsulta.toISOString(),
+        reason: attention.motivoConsulta,
+        clinicalSummary: attention.evaluacion,
+        evolution: attention.diagnostico,
+        indications: attention.indicaciones,
+        observations: attention.observaciones,
+        durationMinutes: attention.agenda
+          ? Math.round(
+              (attention.agenda.fechaHoraFin.getTime()
+                - attention.agenda.fechaHoraInicio.getTime()) / 60_000,
+            )
+          : null,
+        measurement: measurement
+          ? {
+              id: measurement.id.toString(),
+              measuredAt: measurement.fechaMedicion.toISOString(),
+              weightKg: measurement.peso === null ? null : Number(measurement.peso),
+              heightCm: measurement.altura === null ? null : Number(measurement.altura),
+              bmi: measurement.imc === null ? null : Number(measurement.imc),
+              waistCm: measurement.circunferenciaCintura === null
+                ? null
+                : Number(measurement.circunferenciaCintura),
+              observations: measurement.observaciones,
+            }
+          : null,
+      };
+    });
+  }
+
   async findMeasurements(patientId: string, professionalId: string) {
     const ownerId = this.parseId(professionalId, 'profesional');
     const patient = await this.findPatient(patientId, ownerId);
@@ -155,5 +221,13 @@ export class ClinicalRecordsService {
       throw new BadRequestException(`El ID de ${label} debe ser numérico.`);
     }
     return BigInt(value);
+  }
+
+  private parseDate(value: string, label: string): Date {
+    const date = new Date(value);
+    if (!value || !Number.isFinite(date.getTime())) {
+      throw new BadRequestException(`La ${label} no es válida.`);
+    }
+    return date;
   }
 }
